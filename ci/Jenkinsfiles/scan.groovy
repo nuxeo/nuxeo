@@ -16,7 +16,7 @@
  * Contributors:
  *     Antoine Taillefer <antoine.taillefer@hyland.com>
  */
-library identifier: "platform-ci-shared-library@v0.0.88"
+library identifier: "platform-ci-shared-library@v0.0.89"
 
 pipeline {
   agent {
@@ -69,23 +69,20 @@ pipeline {
             ---------------------------------------------------------------------
             """.stripIndent()
 
-            // Force workflow run in staging to allow processing vulnerabilities in the next stage
-            withEnv(['DRY_RUN=false']) {
-              env.RELEASE_WORKFLOW_RUN_URL = nxGitHub.runAndWatchWorkflow(
-                workflowId: SCAN_WORKFLOW_ID,
-                branch: NUXEO_BRANCH,
-                rawFields: [
-                  'image-name': DOCKER_IMAGE_NAME,
-                  packages: releasePackageArtifacts,
-                  version: RELEASE_VERSION,
-                ],
-                exitStatus: false,
-                artifactDownload: [
-                  dir: DOWNLOAD_DIR,
-                  pattern: DOWNLOAD_PATTERN,
-                ],
-              )
-            }
+            env.RELEASE_WORKFLOW_RUN_URL = nxGitHub.runAndWatchWorkflow(
+              workflowId: SCAN_WORKFLOW_ID,
+              branch: NUXEO_BRANCH,
+              rawFields: [
+                'image-name': DOCKER_IMAGE_NAME,
+                packages: releasePackageArtifacts,
+                version: RELEASE_VERSION,
+              ],
+              exitStatus: false,
+              artifactDownload: [
+                dir: DOWNLOAD_DIR,
+                pattern: DOWNLOAD_PATTERN,
+              ],
+            )
           }
         }
       }
@@ -115,23 +112,20 @@ pipeline {
             -----------------------------------------------------------------
             """.stripIndent()
 
-            // Force workflow run in staging to allow processing vulnerabilities in the next stage
-            withEnv(['DRY_RUN=false']) {
-              env.BUILD_WORKFLOW_RUN_URL = nxGitHub.runAndWatchWorkflow(
-                workflowId: SCAN_WORKFLOW_ID,
-                branch: NUXEO_BRANCH,
-                rawFields: [
-                  'image-name': DOCKER_IMAGE_NAME,
-                  packages: buildPackageArtifacts,
-                  version: BUILD_VERSION,
-                ],
-                exitStatus: false,
-                artifactDownload: [
-                  dir: DOWNLOAD_DIR,
-                  pattern: DOWNLOAD_PATTERN,
-                ],
-              )
-            }
+            env.BUILD_WORKFLOW_RUN_URL = nxGitHub.runAndWatchWorkflow(
+              workflowId: SCAN_WORKFLOW_ID,
+              branch: NUXEO_BRANCH,
+              rawFields: [
+                'image-name': DOCKER_IMAGE_NAME,
+                packages: buildPackageArtifacts,
+                version: BUILD_VERSION,
+              ],
+              exitStatus: false,
+              artifactDownload: [
+                dir: DOWNLOAD_DIR,
+                pattern: DOWNLOAD_PATTERN,
+              ],
+            )
           }
         }
       }
