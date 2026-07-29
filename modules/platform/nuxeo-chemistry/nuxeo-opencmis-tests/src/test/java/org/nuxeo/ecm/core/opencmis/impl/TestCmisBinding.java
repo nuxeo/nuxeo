@@ -2416,6 +2416,34 @@ public class TestCmisBinding extends TestCmisBindingBase {
 
     @Test
     @ConditionalIgnore(condition = IgnoreIfRepositorySearchClientAndFulltextSearchDisabled.class, cause = "contains needs fulltext")
+    public void testQueryJoinContains() {
+        assumeSupportsJoins();
+
+        ObjectData ob = getObjectByPath("/testfolder1/testfile1");
+        assertEquals("testfile1_Title", getString(ob, "dc:title"));
+
+        PropertyData<?> propTitle = factory.createPropertyStringData("dc:title", "new titleone");
+        PropertyData<?> propDescription = factory.createPropertyStringData("dc:description", "new descriptionone");
+        Properties properties = factory.createPropertiesData(Arrays.asList(propTitle, propDescription));
+
+        Holder<String> objectIdHolder = new Holder<>(ob.getId());
+        Holder<String> changeTokenHolder = getChangeTokenHolder(ob);
+        objService.updateProperties(repositoryId, objectIdHolder, changeTokenHolder, properties, null);
+
+        nextTransaction();
+        waitForIndexing();
+
+        // combining a JOIN and a CONTAINS() on the joined qualifier failed in CMISQL -> SQL mode (NXP-29602)
+        String statement = "SELECT a.cmis:objectId FROM cmis:document AS a" //
+                + " JOIN File AS b ON a.cmis:objectId = b.cmis:objectId" //
+                + " WHERE CONTAINS(b, 'titleone')";
+        ObjectList res = query(statement);
+        assertEquals(1, res.getNumItems().intValue());
+        assertEquals(ob.getId(), getQueryValue(res.getObjects().get(0), "a.cmis:objectId"));
+    }
+
+    @Test
+    @ConditionalIgnore(condition = IgnoreIfRepositorySearchClientAndFulltextSearchDisabled.class, cause = "contains needs fulltext")
     public void testQueryContainsSyntax() {
         ObjectData ob = getObjectByPath("/testfolder1/testfile1");
         assertEquals("testfile1_Title", getString(ob, "dc:title"));

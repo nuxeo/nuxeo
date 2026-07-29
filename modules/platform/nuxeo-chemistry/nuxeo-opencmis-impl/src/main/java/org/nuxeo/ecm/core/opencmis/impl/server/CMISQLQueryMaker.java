@@ -1,5 +1,5 @@
 /*
- * (C) Copyright 2006-2017 Nuxeo SA (http://nuxeo.com/) and others.
+ * (C) Copyright 2006-2026 Nuxeo (http://nuxeo.com/) and others.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -154,6 +154,12 @@ public class CMISQLQueryMaker implements QueryMaker {
 
     protected FulltextMatchInfo fulltextMatchInfo;
 
+    protected String fulltextQualifier;
+
+    protected String fulltextStatement;
+
+    protected String fulltextIndexName;
+
     protected Set<String> lifecycleWhereClauseQualifiers = new HashSet<>();
 
     protected Set<String> mixinTypeWhereClauseQualifiers = new HashSet<>();
@@ -260,6 +266,15 @@ public class CMISQLQueryMaker implements QueryMaker {
         }
 
         resolveQualifiers();
+
+        // the fulltext match info must be built after resolveQualifiers(): resolving the CONTAINS qualifier during the
+        // analyzing walk sees an empty qualifier map and joins on the unaliased hierarchy table, which dangles when the
+        // query also has a JOIN (NXP-29602)
+        if (fulltextStatement != null) {
+            Column ftColumn = getSystemColumn(canonicalQualifier.get(fulltextQualifier), PropertyIds.OBJECT_ID);
+            fulltextMatchInfo = dialect.getFulltextScoredMatchInfo(fulltextStatement, fulltextIndexName, 1, ftColumn,
+                    model, database);
+        }
 
         // now resolve column selectors to actual database columns
         for (CmisSelector sel : query.getSelectReferences()) {
@@ -1165,9 +1180,8 @@ public class CMISQLQueryMaker implements QueryMaker {
             }
             hasContains = true;
 
-            String qual = qualNode == null ? null : qualNode.getText();
-            qual = canonicalQualifier.get(qual);
-            Column column = getSystemColumn(qual, PropertyIds.OBJECT_ID);
+            // resolved into fulltextMatchInfo after resolveQualifiers() has run, see buildQuery (NXP-29602)
+            fulltextQualifier = qualNode == null ? null : qualNode.getText();
             String statement = (String) super.walkString(queryNode);
             String indexName = Model.FULLTEXT_DEFAULT_INDEX;
 
@@ -1192,7 +1206,8 @@ public class CMISQLQueryMaker implements QueryMaker {
             statement = cmisToFulltextQuery(statement);
             // internal syntax to backend syntax
             statement = dialect.getDialectFulltextQuery(statement);
-            fulltextMatchInfo = dialect.getFulltextScoredMatchInfo(statement, indexName, 1, column, model, database);
+            fulltextStatement = statement;
+            fulltextIndexName = indexName;
             return null;
         }
     }
