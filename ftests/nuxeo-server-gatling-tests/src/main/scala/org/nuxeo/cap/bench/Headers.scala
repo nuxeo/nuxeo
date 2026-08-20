@@ -20,6 +20,9 @@ package org.nuxeo.cap.bench
 
 object Headers {
 
+  // Forces synchronous indexing (see SearchFilter.ES_SYNC_FLAG)
+  val SEARCH_SYNC_HEADER = "nx-es-sync"
+
   val base = Map(
     "User-Agent" -> "Gatling",
     "Accept-Language" -> "en-us"

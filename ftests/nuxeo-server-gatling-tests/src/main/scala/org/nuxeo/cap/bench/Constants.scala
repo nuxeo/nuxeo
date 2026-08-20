@@ -39,4 +39,16 @@ object Constants {
 
   val EMPTY_MARKER = "EMPTY_MARKER"
   val END_OF_FEED = "END_OF_FEED"
+
+  // Base dc:title marker prefixes for the create/update desync reproduction (Sim40/Sim45).
+  // The effective markers are suffixed with a per-run id (see Parameters.getRunId) so reruns against the same
+  // repository stay isolated. Each update writes a distinct marker (modified_<runId>_<n>) so a document stuck at an
+  // earlier update is detectable; Sim45 asserts only the final update marker. Use the builders below.
+  val DESYNC_CREATED_MARKER = "nxdesync_created"
+  val DESYNC_MODIFIED_MARKER = "nxdesync_modified"
+
+  def desyncCreatedMarker(runId: String): String = DESYNC_CREATED_MARKER + "_" + runId
+
+  /** Marker written by update number n (1-based) of a given run. */
+  def desyncModifiedMarker(runId: String, n: Int): String = DESYNC_MODIFIED_MARKER + "_" + runId + "_" + n
 }

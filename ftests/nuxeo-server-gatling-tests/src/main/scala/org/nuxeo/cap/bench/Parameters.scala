@@ -49,5 +49,31 @@ object Parameters {
     Integer.getInteger("nbNodes", default)
   }
 
+  /**
+   * Run identifier making the desync markers unique per run, so reruns against the same repository do not accumulate
+   * and pollute the Sim45 count assertions. Sim40 (load) and Sim45 (check) run in separate JVMs, so the same value must
+   * be passed to both via -Drun.id; when unset it defaults to the current time.
+   */
+  def getRunId(default: String = System.currentTimeMillis().toString): String = {
+    System.getProperty("run.id", default)
+  }
+
+  /**
+   * Number of times each document is updated after creation in Sim40CreateUpdateDocuments (default 2). Each update
+   * writes a distinct dc:title so a document stuck at an earlier update is detectable; more updates widen the
+   * cache-invalidation vs async-indexing race.
+   */
+  def getUpdates(default: Integer = 2): Integer = {
+    Integer.getInteger("updates", default)
+  }
+
+  /**
+   * Whether Sim40CreateUpdateDocuments requests synchronous indexing (nx-es-sync header). Defaults to false: the
+   * asynchronous indexing path has the widest cache-invalidation vs indexing race window. Set -Dsync=true for
+   * synchronous indexing.
+   */
+  def isSyncIndexing(default: Boolean = false): Boolean = {
+    java.lang.Boolean.parseBoolean(System.getProperty("sync", default.toString))
+  }
 
 }
