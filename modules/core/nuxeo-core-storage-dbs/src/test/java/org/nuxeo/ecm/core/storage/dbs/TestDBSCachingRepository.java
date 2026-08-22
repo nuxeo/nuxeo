@@ -19,10 +19,12 @@
 package org.nuxeo.ecm.core.storage.dbs;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -34,6 +36,8 @@ import static org.nuxeo.ecm.core.storage.dbs.DBSDocument.KEY_PARENT_ID;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import org.junit.After;
@@ -175,6 +179,126 @@ public class TestDBSCachingRepository {
         // Third read cached state from cache with readState
         cachedState = connection.readState(id);
         assertEquals(dbState, cachedState);
+    }
+
+    // Investigation aids, NOT a validation of the fix nor a proof the cache can be corrupted. The DBS cache
+    // (MongoDB) returns the *same* State instance on a hit, without deep copy. The next two tests only show
+    // that shared-instance behaviour: an in-place mutation is visible to another holder. We could not
+    // reproduce an actual corruption through the higher-level API. The real regression coverage is the last
+    // test (testConcurrentReadDoesNotRepopulateStaleAfterInvalidate). See NXP-33853.
+
+    private static final String TITLE = "dc:title";
+
+    private static final String DESC = "dc:description";
+
+    /** A cache hit hands out the very same State instance, not a copy. */
+    @Test
+    public void testCacheReturnsSharedInstance() {
+        String id = "ID";
+        State first = connection.readState(id);
+        State second = connection.readState(id);
+        // only one repository read: the second came from the cache
+        verify(subConnection, times(1)).readState(eq(id));
+        // and it is the exact same object, shared across callers/threads
+        assertSame("cache must be returning the shared instance for this hazard to exist", first, second);
+    }
+
+    /**
+     * Reader-sees-later-mutation hazard, deterministic version of the scenario:
+     * <ul>
+     * <li>t2 reads the doc and observes title = v1;</li>
+     * <li>another caller mutates the *same* cached State in place to v2 (title + description);</li>
+     * <li>t2, still holding its reference, now observes the v2 description it never should have seen.</li>
+     * </ul>
+     * This proves the cache exposes shared mutable state: a snapshot taken field-by-field across such a mutation is
+     * internally inconsistent (title from one version, another field from another) - exactly the mixed
+     * dc:title/ecm:sys_change_token payload captured on the benchmark cluster.
+     */
+    @Test
+    public void testReaderSeesInPlaceMutationOfSharedState() {
+        String id = "ID";
+        // first read populates the cache; seed v1 on the shared cached instance
+        State v1 = connection.readState(id);
+        v1.setSingle(TITLE, "title-v1");
+        v1.setSingle(DESC, "desc-v1");
+
+        // t2 reads the shared cached instance and observes v1
+        State readerView = connection.readState(id);
+        assertSame(v1, readerView);
+        assertEquals("title-v1", readerView.get(TITLE));
+
+        // another caller mutates the SAME cached instance in place to v2 (as an in-place writer would)
+        State cached = connection.readState(id);
+        assertSame(readerView, cached);
+        cached.setSingle(TITLE, "title-v2");
+        cached.setSingle(DESC, "desc-v2");
+
+        // t2 never re-read, yet its own reference now reflects v2: shared mutable state leaked across readers
+        assertEquals("reader observed a mutation it never asked for", "title-v2", readerView.get(TITLE));
+        assertEquals("desc-v2", readerView.get(DESC));
+    }
+
+    /**
+     * Read-repopulates-stale race, deterministic version. A concurrent reader (t1) reads V1 from the repository
+     * <em>before</em> a committing update (t2) writes V2 and evicts the cache; t1's {@code putInCache(V1)} then lands
+     * <em>after</em> t2's eviction, so the stale V1 sticks in the shared cache and every later reader (e.g. the async
+     * indexing loader) reads it.
+     * <p>
+     * The interleaving is forced with two latches so no thread-timing luck is needed:
+     * <ol>
+     * <li>t1 enters {@code readState}, misses the cache, and blocks inside the repository read holding V1;</li>
+     * <li>t2 runs {@code updateState} (writes V2 + evicts the cache) to completion;</li>
+     * <li>t1 is released and finishes its {@code putInCache(V1)}.</li>
+     * </ol>
+     * With the generation guard, t1 must detect that an invalidation happened since it started reading and must
+     * <em>not</em> repopulate the cache with V1; the next read must then miss and load fresh V2. Without the guard the
+     * assertion fails: the cache serves the stale V1.
+     */
+    @Test
+    public void testConcurrentReadDoesNotRepopulateStaleAfterInvalidate() throws InterruptedException {
+        String id = "ID";
+
+        CountDownLatch readerHoldsV1 = new CountDownLatch(1);
+        CountDownLatch updateDone = new CountDownLatch(1);
+        AtomicReference<String> title = new AtomicReference<>("title-v1");
+
+        // the repository serves V1 while t1 holds it (blocked until the update evicts), then V2 afterwards; t1's
+        // read blocks until t2 has committed V2 and evicted the cache to force the put-after-evict interleaving
+        doAnswer(invocation -> {
+            State state = newState(id);
+            state.setSingle(TITLE, title.get());
+            if (readerHoldsV1.getCount() > 0) {
+                readerHoldsV1.countDown();
+                await(updateDone);
+            }
+            return state;
+        }).when(subConnection).readState(eq(id));
+
+        Thread t1 = new Thread(() -> connection.readState(id));
+        t1.start();
+
+        // wait until t1 is inside the repository read holding V1, then commit V2 and evict
+        readerHoldsV1.await();
+        title.set("title-v2");
+        connection.updateState(id, mock(StateDiff.class), null);
+        updateDone.countDown();
+
+        t1.join();
+
+        // next reader must NOT see the stale V1: t1's putInCache must have been denied by the generation guard,
+        // so this read misses the cache and reloads fresh V2 from the repository
+        State afterRace = connection.readState(id);
+        assertEquals("stale V1 repopulated the cache after the invalidate (read-repopulates-stale race)", "title-v2",
+                afterRace.get(TITLE));
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            latch.await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException(e);
+        }
     }
 
     private State newState(String id) {
