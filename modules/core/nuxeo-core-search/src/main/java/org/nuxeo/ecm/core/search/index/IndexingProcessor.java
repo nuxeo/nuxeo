@@ -162,7 +162,8 @@ public class IndexingProcessor implements StreamProcessorTopology {
         @Override
         protected void batchProcess(ComputationContext context, String inputStreamName, List<Record> records) {
             List<IndexingDomainEvent> events = records.stream()
-                                                      .map(r -> codec.decode(r.getData()))
+                                                      .map(Record::getData)
+                                                      .map(codec::decode)
                                                       .filter(IndexingDomainEvent::isSync)
                                                       .toList();
             if (events.isEmpty()) {

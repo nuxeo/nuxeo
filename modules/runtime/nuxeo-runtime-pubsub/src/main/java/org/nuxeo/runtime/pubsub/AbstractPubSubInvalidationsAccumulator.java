@@ -56,9 +56,23 @@ public abstract class AbstractPubSubInvalidationsAccumulator<T extends Serializa
         sendMessage(invalidations);
     }
 
+    /**
+     * Sends invalidations to other nodes and returns the offset at which they were published, or
+     * {@link PubSubProvider#NO_OFFSET} if the underlying provider does not expose positional offsets.
+     *
+     * @since 2025.25
+     */
+    public long sendInvalidationsAndGetOffset(T invalidations) {
+        return sendMessageAndGetOffset(invalidations);
+    }
+
     @Override
     public void receivedMessage(T invalidations) {
-        log.trace("Received invalidations: {}", invalidations);
+        // trace with this node's discriminator so a doc id can be followed across nodes: EMIT (committing node) ->
+        // RECEIVED (this node) -> DRAIN (begin tx). Runs on the subscriber thread (no doc trace context), correlated by
+        // doc id.
+        log.trace("RECEIVED invalidations node={} invalidations={}", () -> discriminatorBytes == null ? "?"
+                : new String(discriminatorBytes, java.nio.charset.StandardCharsets.UTF_8), () -> invalidations);
         synchronized (this) {
             bufferedInvalidations.add(invalidations);
         }

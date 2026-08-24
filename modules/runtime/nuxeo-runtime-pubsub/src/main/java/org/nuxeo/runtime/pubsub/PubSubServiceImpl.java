@@ -19,9 +19,6 @@
 package org.nuxeo.runtime.pubsub;
 
 import static org.nuxeo.lib.stream.computation.log.ComputationRunner.NUXEO_METRICS_REGISTRY_NAME;
-import io.dropwizard.metrics5.Counter;
-import io.dropwizard.metrics5.MetricRegistry;
-import io.dropwizard.metrics5.SharedMetricRegistries;
 
 import java.util.Collections;
 import java.util.List;
@@ -33,6 +30,10 @@ import java.util.function.BiConsumer;
 import org.nuxeo.runtime.model.ComponentContext;
 import org.nuxeo.runtime.model.ComponentStartOrders;
 import org.nuxeo.runtime.model.DefaultComponent;
+
+import io.dropwizard.metrics5.Counter;
+import io.dropwizard.metrics5.MetricRegistry;
+import io.dropwizard.metrics5.SharedMetricRegistries;
 
 /**
  * Implementation for the Publish/Subscribe Service.
@@ -113,6 +114,23 @@ public class PubSubServiceImpl extends DefaultComponent implements PubSubService
     public void publish(String topic, byte[] message) {
         provider.publish(topic, message);
         globalPublishCount.inc();
+    }
+
+    @Override
+    public long publishAndGetOffset(String topic, byte[] message) {
+        long offset = provider.publishAndGetOffset(topic, message);
+        globalPublishCount.inc();
+        return offset;
+    }
+
+    @Override
+    public boolean waitForConsumedOffset(String topic, long offset, java.time.Duration timeout) {
+        return provider.waitForConsumedOffset(topic, offset, timeout);
+    }
+
+    @Override
+    public long getLastConsumedOffset(String topic) {
+        return provider.getLastConsumedOffset(topic);
     }
 
     @Override

@@ -36,6 +36,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.nuxeo.common.utils.ExceptionUtils;
 import org.nuxeo.ecm.core.work.api.Work;
+import org.nuxeo.lib.stream.CausalityContext;
 import org.nuxeo.lib.stream.computation.AbstractComputation;
 import org.nuxeo.lib.stream.computation.ComputationContext;
 import org.nuxeo.lib.stream.computation.Record;
@@ -85,6 +86,11 @@ public class WorkComputation extends AbstractComputation {
     @Override
     public void processRecord(ComputationContext context, String inputStreamName, Record record) {
         work = deserialize(record.getData());
+        // expose the record's causality marker so every transaction the work opens waits until this node has applied
+        // the required invalidations before its first read (generic drain-before-read). Async event listeners run as
+        // works too, so this gives them the same cache-visibility guarantee as indexing and bulk actions. Cleared in
+        // finally so this pooled computation thread does not leak the marker into a later work.
+        CausalityContext.setRequired(record.getCausalityMarker());
         try {
             if (work.isCoalescing() && WorkStateHelper.getLastOffset(work.getId()) > context.getLastOffset().offset()) {
                 log.debug("Skipping duplicate of coalescing work id: " + work.getId() + " " + work);
@@ -135,6 +141,7 @@ public class WorkComputation extends AbstractComputation {
             cleanupWorkInFailure(work, e);
             log.trace("Work record: {} cleaned, context: {}", record.getKey(), context);
         } finally {
+            CausalityContext.clearRequired();
             workTimer.update(work.getCompletionTime() - work.getStartTime(), TimeUnit.MILLISECONDS);
             work = null;
             log.trace("Work record: {} finally, context: {}", record.getKey(), context);

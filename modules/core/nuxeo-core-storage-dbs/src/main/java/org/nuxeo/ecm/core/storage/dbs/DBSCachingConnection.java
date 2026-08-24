@@ -23,6 +23,7 @@ import static org.nuxeo.ecm.core.storage.dbs.DBSDocument.KEY_NAME;
 import static org.nuxeo.ecm.core.storage.dbs.DBSDocument.KEY_PARENT_ID;
 
 import java.io.Serializable;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -31,6 +32,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.nuxeo.ecm.core.api.Lock;
@@ -40,6 +42,7 @@ import org.nuxeo.ecm.core.query.sql.model.OrderByClause;
 import org.nuxeo.ecm.core.storage.State;
 import org.nuxeo.ecm.core.storage.State.StateDiff;
 import org.nuxeo.ecm.core.storage.dbs.DBSTransactionState.ConditionalUpdates;
+import org.nuxeo.lib.stream.CausalityContext;
 
 import com.google.common.cache.Cache;
 import com.google.common.collect.ImmutableMap;
@@ -53,7 +56,27 @@ public class DBSCachingConnection implements DBSConnection {
 
     private static final Logger log = LogManager.getLogger(DBSCachingConnection.class);
 
+    /**
+     * Maximum time a consumer transaction waits at {@code begin()} for the triggering transaction's cache invalidation
+     * to be received before reading. On timeout it proceeds with a normal (drained) read.
+     *
+     * @since 2025.25
+     */
+    protected static final Duration WAIT_INVALIDATIONS_TIMEOUT = Duration.ofSeconds(2);
+
+    /** Separator between the repository name and the offset payload in a causality marker. */
+    protected static final String MARKER_REPOSITORY_SEP = "|";
+
+    /** Prefix for a marker holding the offset a transaction itself published. */
+    protected static final String MARKER_TX = "t:";
+
+    /** Prefix for a marker holding the highest offset the node had already applied (its visibility floor). */
+    protected static final String MARKER_SEEN = "s:";
+
     protected final DBSConnection connection;
+
+    /** Name of the repository this connection targets; used to scope the causality marker to its own invalidations. */
+    private final String repositoryName;
 
     private final Cache<String, State> cache;
 
@@ -100,6 +123,7 @@ public class DBSCachingConnection implements DBSConnection {
 
     public DBSCachingConnection(DBSConnection connection, DBSCachingRepository repository) {
         this.connection = connection;
+        this.repositoryName = repository.getName();
         // Init caches
         if (repository.supportsTransactions()) {
             // connection-local cache
@@ -151,7 +175,21 @@ public class DBSCachingConnection implements DBSConnection {
     @Override
     public void begin() {
         connection.begin();
+        // if this thread is an async consumer processing a record that requires a causality marker, wait until this
+        // node has locally applied the invalidations of the triggering transaction before draining, so this
+        // transaction's first read sees the just-committed state instead of a stale cached one. On timeout we proceed
+        // with a best-effort drained read.
+        if (!waitForCausalityMarker(CausalityContext.getRequired(), WAIT_INVALIDATIONS_TIMEOUT)) {
+            log.warn("Timed out after {} waiting for cache invalidation to be applied at transaction begin;"
+                    + " proceeding, a read may return a stale document", WAIT_INVALIDATIONS_TIMEOUT);
+        }
         processReceivedInvalidations();
+        // publish this thread's current visibility floor (the highest invalidation offset this node has applied) as
+        // the causality marker any record built during this transaction will carry; overwritten by commit() if this
+        // transaction sends its own invalidations
+        if (clusterInvalidator != null) {
+            CausalityContext.putCurrent(markerSeen(clusterInvalidator.getLastConsumedOffset()));
+        }
     }
 
     @Override
@@ -321,14 +359,82 @@ public class DBSCachingConnection implements DBSConnection {
     protected void sendInvalidationsToOthers() {
         if (invalidations != null && !invalidations.isEmpty()) {
             if (clusterInvalidator != null) {
-                // send to other cluster nodes
-                clusterInvalidator.sendInvalidations(invalidations);
+                // record the invalidation publish offset as a causality marker so async work triggered by this
+                // transaction can wait until this offset has been locally applied before its first read
+                long offset = clusterInvalidator.sendInvalidationsAndGetOffset(invalidations);
+                CausalityContext.putCurrent(markerTx(offset));
+                // trace the published offset + ids so a WAIT-INVAL can be traced back to its EMIT (grep EMIT ->
+                // RECEIVED -> DRAIN across nodes)
+                log.trace("EMIT-OFFSET offset={} ids={}", () -> offset,
+                        () -> invalidations.ids == null ? "all" : String.join(",", invalidations.ids));
             }
             if (invalidationsPropagator != null) {
                 // send to other connections
                 invalidationsPropagator.propagateInvalidations(invalidations, invalidationsQueue);
             }
             invalidations.clear();
+        }
+    }
+
+    /**
+     * Waits until this node has locally applied the invalidations up to the given causality marker. Skips the wait for
+     * a blank marker, without a cluster invalidator, or for a marker from another repository. Note: a record holds a
+     * single marker, so a multi-repository transaction only carries the last repository's marker; the others are left
+     * without one and are not gated.
+     */
+    protected boolean waitForCausalityMarker(String marker, java.time.Duration timeout) {
+        if (StringUtils.isBlank(marker) || clusterInvalidator == null) {
+            return true;
+        }
+        // The marker carries the repository that produced it; its offset only constrains that repository's own
+        // invalidation topic. A marker from another repository (a cross-repository transaction) is not our constraint.
+        if (!repositoryName.equals(repositoryOf(marker))) {
+            return true;
+        }
+        return clusterInvalidator.waitForConsumedOffset(offsetOf(marker), timeout);
+    }
+
+    /** Encodes the offset a transaction published as an opaque causality marker (repository + diagnostic prefix). */
+    protected String markerTx(long offset) {
+        return offset < 0 ? null : repositoryName + MARKER_REPOSITORY_SEP + MARKER_TX + offset;
+    }
+
+    /** Encodes the node's applied-offset floor as an opaque causality marker (repository + diagnostic prefix). */
+    protected String markerSeen(long offset) {
+        return offset < 0 ? null : repositoryName + MARKER_REPOSITORY_SEP + MARKER_SEEN + offset;
+    }
+
+    /** Decodes the repository a causality marker was produced by, or {@code null} if blank/untagged. */
+    protected static String repositoryOf(String marker) {
+        if (StringUtils.isBlank(marker)) {
+            return null;
+        }
+        int sep = marker.indexOf(MARKER_REPOSITORY_SEP);
+        return sep < 0 ? null : marker.substring(0, sep);
+    }
+
+    /**
+     * Decodes a causality marker back to its offset, ignoring the repository and diagnostic prefixes, or {@code -1} if
+     * blank/malformed.
+     */
+    protected static long offsetOf(String marker) {
+        if (StringUtils.isBlank(marker)) {
+            return -1L;
+        }
+        String value = marker.trim();
+        // strip the repository segment, then the diagnostic prefix, keeping only the numeric offset
+        int repoSep = value.indexOf(MARKER_REPOSITORY_SEP);
+        if (repoSep >= 0) {
+            value = value.substring(repoSep + 1);
+        }
+        int sep = value.indexOf(':');
+        if (sep >= 0) {
+            value = value.substring(sep + 1);
+        }
+        try {
+            return Long.parseLong(value);
+        } catch (NumberFormatException e) {
+            return -1L;
         }
     }
 
@@ -371,6 +477,9 @@ public class DBSCachingConnection implements DBSConnection {
                 } else if (invals.ids != null) {
                     evictAndBumpWriteClock(invals.ids);
                 }
+                DBSInvalidations drained = invals;
+                log.trace("DRAIN invalidations all={} ids={}", () -> drained.all,
+                        () -> drained.ids == null ? "" : String.join(",", drained.ids));
             }
         }
     }

@@ -50,6 +50,7 @@ import org.nuxeo.ecm.core.bulk.BulkService;
 import org.nuxeo.ecm.core.bulk.message.BulkBucket;
 import org.nuxeo.ecm.core.bulk.message.BulkCommand;
 import org.nuxeo.ecm.core.bulk.message.BulkStatus;
+import org.nuxeo.lib.stream.CausalityContext;
 import org.nuxeo.lib.stream.computation.AbstractComputation;
 import org.nuxeo.lib.stream.computation.ComputationContext;
 import org.nuxeo.lib.stream.computation.Record;
@@ -102,11 +103,16 @@ public abstract class AbstractBulkComputation extends AbstractComputation {
             delta.setProcessingStartTime(Instant.now());
             delta.setProcessed(bucket.getIds().size());
             startBucket(record.getKey());
+            // expose this record's causality marker so the transactions opened to process the batch wait until this
+            // node has applied the required invalidations before their first read (generic drain-before-read). Cleared
+            // in finally so a pooled thread does not leak the marker into a later transaction.
+            CausalityContext.setRequired(record.getCausalityMarker());
             try {
                 for (List<String> batch : Lists.partition(bucket.getIds(), command.getBatchSize())) {
                     processBatchOfDocuments(batch);
                 }
             } finally {
+                CausalityContext.clearRequired();
                 delta.setProcessingEndTime(Instant.now());
             }
             endBucket(context, delta);

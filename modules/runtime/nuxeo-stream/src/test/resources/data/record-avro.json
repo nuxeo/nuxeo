@@ -1,1 +1,1 @@
-{"watermark":208438433348190208,"key":"key","data":{"bytes":"value"},"flagsAsByte":-125,"traceContext":null,"appenderThread":null}
+{"appenderThread":null,"causalityMarker":null,"data":{"bytes":"value"},"flagsAsByte":-125,"key":"key","traceContext":null,"watermark":234256669472456704}

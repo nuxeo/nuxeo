@@ -18,6 +18,7 @@
  */
 package org.nuxeo.runtime.pubsub;
 
+import java.time.Duration;
 import java.util.function.BiConsumer;
 
 /**
@@ -36,6 +37,38 @@ public interface PubSubService {
      * @param message the message
      */
     void publish(String topic, byte[] message);
+
+    /**
+     * Publishes a message to the given topic and returns the offset at which it was appended, or
+     * {@link PubSubProvider#NO_OFFSET} if the underlying provider does not expose positional offsets.
+     *
+     * @since 2025.25
+     */
+    default long publishAndGetOffset(String topic, byte[] message) {
+        publish(topic, message);
+        return PubSubProvider.NO_OFFSET;
+    }
+
+    /**
+     * Waits until this node has consumed the given topic up to at least the given offset, or the timeout elapses.
+     * Returns {@code true} if the offset has been reached (or the provider does not track offsets), {@code false} on
+     * timeout.
+     *
+     * @since 2025.25
+     */
+    default boolean waitForConsumedOffset(String topic, long offset, Duration timeout) {
+        return true;
+    }
+
+    /**
+     * Returns the highest offset this node has consumed for the given topic, or {@link PubSubProvider#NO_OFFSET} if the
+     * provider does not track offsets.
+     *
+     * @since 2025.25
+     */
+    default long getLastConsumedOffset(String topic) {
+        return PubSubProvider.NO_OFFSET;
+    }
 
     /**
      * Registers a subscriber for the given topic.

@@ -90,13 +90,23 @@ public abstract class AbstractPubSubBroker<T extends SerializableMessage> {
      * Sends a message to other nodes.
      */
     public void sendMessage(T message) {
+        sendMessageAndGetOffset(message);
+    }
+
+    /**
+     * Sends a message to other nodes and returns the offset at which it was published, or
+     * {@link PubSubProvider#NO_OFFSET} if the underlying provider does not expose positional offsets.
+     *
+     * @since 2025.25
+     */
+    public long sendMessageAndGetOffset(T message) {
         log.trace("Sending message: {}", message);
         ByteArrayOutputStream baout = new ByteArrayOutputStream();
         try {
             baout.write(discriminatorBytes);
         } catch (IOException e) {
             // cannot happen, ByteArrayOutputStream.write doesn't throw
-            return;
+            return PubSubProvider.NO_OFFSET;
         }
         baout.write(DISCRIMINATOR_SEP);
         try {
@@ -104,11 +114,29 @@ public abstract class AbstractPubSubBroker<T extends SerializableMessage> {
         } catch (IOException e) {
             log.error("Failed to serialize message", e);
             // don't crash for this
-            return;
+            return PubSubProvider.NO_OFFSET;
         }
         byte[] bytes = baout.toByteArray();
         PubSubService pubSubService = Framework.getService(PubSubService.class);
-        pubSubService.publish(topic, bytes);
+        return pubSubService.publishAndGetOffset(topic, bytes);
+    }
+
+    /**
+     * Waits until this node has consumed this broker's topic up to at least the given offset, or the timeout elapses.
+     *
+     * @since 2025.25
+     */
+    public boolean waitForConsumedOffset(long offset, java.time.Duration timeout) {
+        return Framework.getService(PubSubService.class).waitForConsumedOffset(topic, offset, timeout);
+    }
+
+    /**
+     * Returns the highest offset this node has consumed for this broker's topic.
+     *
+     * @since 2025.25
+     */
+    public long getLastConsumedOffset() {
+        return Framework.getService(PubSubService.class).getLastConsumedOffset(topic);
     }
 
     /**

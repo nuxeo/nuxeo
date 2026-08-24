@@ -21,8 +21,10 @@ package org.nuxeo.lib.stream.computation;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.nuxeo.lib.stream.CausalityContext;
 
 /**
  * An abstract {@link Computation} that processes records by batch.
@@ -115,8 +117,29 @@ public abstract class AbstractBatchComputation extends AbstractComputation {
     }
 
     private void batchProcess(ComputationContext context) {
-        batchProcess(context, currentInputStream, batchRecords);
+        // gate the batch processing on the batch marker, cleared in finally to not leak on a pooled thread
+        CausalityContext.setRequired(latestCausalityMarker(batchRecords));
+        try {
+            batchProcess(context, currentInputStream, batchRecords);
+        } finally {
+            CausalityContext.clearRequired();
+        }
         checkpointBatch(context);
+    }
+
+    /**
+     * Returns a causality marker for the batch: the last non-blank one. Each marker is the producing node's visibility
+     * floor when the record was built, so the last record's floor is a representative recent bound for the batch; the
+     * begin-time drain and the write-clock guard cover correctness regardless of exact per-record marker ordering.
+     */
+    protected String latestCausalityMarker(List<Record> records) {
+        for (int i = records.size() - 1; i >= 0; i--) {
+            String marker = records.get(i).getCausalityMarker();
+            if (StringUtils.isNotBlank(marker)) {
+                return marker;
+            }
+        }
+        return null;
     }
 
     protected void checkpointBatch(ComputationContext context) {

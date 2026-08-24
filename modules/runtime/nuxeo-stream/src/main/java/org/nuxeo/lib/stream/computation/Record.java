@@ -20,10 +20,12 @@ package org.nuxeo.lib.stream.computation;
 
 import static java.lang.Math.min;
 
+import java.io.EOFException;
 import java.io.Externalizable;
 import java.io.IOException;
 import java.io.ObjectInput;
 import java.io.ObjectOutput;
+import java.io.OptionalDataException;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Arrays;
@@ -34,6 +36,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import org.apache.avro.reflect.Nullable;
+import org.nuxeo.lib.stream.CausalityContext;
 
 import io.opencensus.implcore.trace.RecordEventsSpanImpl;
 import io.opencensus.trace.Tracing;
@@ -70,6 +73,18 @@ public class Record implements Externalizable {
     @Nullable
     protected String appenderThread;
 
+    /**
+     * Optional causality marker captured from {@link CausalityContext} when this record was built. A downstream async
+     * consumer can wait for it before processing, to observe state produced by the triggering unit of work. The marker
+     * is opaque to this layer; a {@code null} value means no marker.
+     * <p>
+     * Stored as a nullable string so records written before this field existed decode to {@code null}.
+     *
+     * @since 2025.25
+     */
+    @Nullable
+    protected String causalityMarker;
+
     public Record() {
         // Empty constructor required for deserialization
     }
@@ -99,6 +114,8 @@ public class Record implements Externalizable {
                                   .toByteArray(Tracing.getTracer().getCurrentSpan().getContext());
             appenderThread = Thread.currentThread().getName();
         }
+        // capture the current causality marker so a downstream consumer can wait for it before processing
+        causalityMarker = CausalityContext.getCurrent();
     }
 
     /**
@@ -149,7 +166,7 @@ public class Record implements Externalizable {
     }
 
     public void setData(byte[] data) {
-       this.data = data;
+        this.data = data;
     }
 
     @Override
@@ -186,6 +203,9 @@ public class Record implements Externalizable {
             out.writeInt(data.length);
             out.write(data);
         }
+        // The causality marker was added in 2025.25 and is appended last; readers tolerate its absence in streams
+        // written before it was added (see readExternal). A null marker means none.
+        out.writeObject(causalityMarker);
     }
 
     @Override
@@ -200,6 +220,18 @@ public class Record implements Externalizable {
         } else {
             this.data = new byte[dataLength];
             in.readFully(this.data);
+        }
+        // causality marker added in 2025.25, appended last: tolerate end-of-block (EOF or OptionalDataException.eof)
+        // on older streams and treat it as no marker; any other optional-data error is a real corruption
+        try {
+            this.causalityMarker = (String) in.readObject();
+        } catch (OptionalDataException e) {
+            if (!e.eof) {
+                throw e;
+            }
+            this.causalityMarker = null;
+        } catch (EOFException e) {
+            this.causalityMarker = null;
         }
     }
 
@@ -257,10 +289,7 @@ public class Record implements Externalizable {
 
     public enum Flag {
         // limited to 8 flags so it can be encoded as a byte
-        DEFAULT,
-        COMMIT,
-        POISON_PILL,
-        EXTERNAL_VALUE, // The record value is stored outside of the record
+        DEFAULT, COMMIT, POISON_PILL, EXTERNAL_VALUE, // The record value is stored outside of the record
         END_OF_BATCH, // This record mark the end of a batch of records
         INTERNAL2, // Reserved for internal usage
         USER1, // Available for users
@@ -275,6 +304,20 @@ public class Record implements Externalizable {
 
     public String getAppenderThread() {
         return appenderThread;
+    }
+
+    /**
+     * Returns the causality marker carried by this record, or {@code null} if none. See {@link CausalityContext}.
+     *
+     * @since 2025.25
+     */
+    public String getCausalityMarker() {
+        return causalityMarker;
+    }
+
+    /** @since 2025.25 */
+    public void setCausalityMarker(String causalityMarker) {
+        this.causalityMarker = causalityMarker;
     }
 
 }

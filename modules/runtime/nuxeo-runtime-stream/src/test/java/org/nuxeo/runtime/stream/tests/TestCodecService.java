@@ -54,18 +54,19 @@ public class TestCodecService {
     public void testCodec() throws Exception {
         Record record = Record.of("key", "value".getBytes("UTF-8"));
         record.setFlags(EnumSet.of(Record.Flag.COMMIT, Record.Flag.POISON_PILL));
+        record.setCausalityMarker("t:42");
 
         Codec<Record> codec = service.getCodec("java", Record.class);
-        checkCodec(record, codec, 90);
+        checkCodec(record, codec, 97);
         codec = service.getCodec("avro", Record.class);
-        checkCodec(record, codec, 33);
+        checkCodec(record, codec, 39);
         codec = service.getCodec("avroBinary", Record.class);
-        checkCodec(record, codec, 23);
+        checkCodec(record, codec, 29);
         codec = service.getCodec("avroJson", Record.class);
-        checkCodec(record, codec, 127);
+        checkCodec(record, codec, 163);
 
         codec = service.getCodec("java", Record.class);
-        checkCodec(record, codec, 90);
+        checkCodec(record, codec, 97);
 
         codec = service.getCodec("legacy", Record.class);
         assertEquals(NO_CODEC, codec);
@@ -76,6 +77,8 @@ public class TestCodecService {
         byte[] data = codec.encode(src);
         Record dest = codec.decode(data);
         assertEquals(src, dest);
+        // Record.equals does not compare the causality marker, so assert it survives the round trip explicitly
+        assertEquals(src.getCausalityMarker(), dest.getCausalityMarker());
         assertEquals(expectedSize, data.length);
     }
 }

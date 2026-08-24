@@ -19,6 +19,7 @@
 package org.nuxeo.ecm.core.storage.dbs;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -81,6 +82,7 @@ public class TestDBSCachingRepository {
         });
         DBSRepositoryDescriptor descriptor = newDBSRepositoryDescriptor();
         DBSRepository subRepository = mock(DBSRepository.class);
+        when(subRepository.getName()).thenReturn("test");
         repository = new DBSCachingRepository(subRepository, descriptor);
         connection = new DBSCachingConnection(subConnection, repository);
     }
@@ -305,6 +307,26 @@ public class TestDBSCachingRepository {
         State state = new State();
         state.setSingle(KEY_ID, id);
         return state;
+    }
+
+    // A causality marker carries the repository that produced it plus the invalidation offset, so a marker from
+    // another repository can be told apart and is not this repository's constraint. See NXP-33853.
+    @Test
+    public void testCausalityMarkerIsRepositoryScoped() {
+        // markers this connection produces carry its repository name and decode back to their offset
+        assertEquals("test|s:42", connection.markerSeen(42L));
+        assertEquals("test|t:7", connection.markerTx(7L));
+        assertEquals(42L, DBSCachingConnection.offsetOf("test|s:42"));
+        assertEquals("test", DBSCachingConnection.repositoryOf("test|s:42"));
+
+        // a marker produced by another repository is recognized as foreign (the gate skips the wait for those)
+        assertEquals("other", DBSCachingConnection.repositoryOf("other|s:99"));
+        assertEquals(99L, DBSCachingConnection.offsetOf("other|s:99"));
+
+        // negative offset yields no marker; blank/untagged markers decode safely
+        assertNull(connection.markerSeen(-1L));
+        assertNull(DBSCachingConnection.repositoryOf("s:5"));
+        assertEquals(-1L, DBSCachingConnection.offsetOf(""));
     }
 
     private DBSRepositoryDescriptor newDBSRepositoryDescriptor() {
