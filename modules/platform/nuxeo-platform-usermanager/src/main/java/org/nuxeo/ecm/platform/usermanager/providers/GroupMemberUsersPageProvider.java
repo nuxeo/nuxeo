@@ -18,10 +18,13 @@
  */
 package org.nuxeo.ecm.platform.usermanager.providers;
 
+import java.util.List;
+import java.util.Set;
+
+import jakarta.annotation.Nonnull;
+
 import org.nuxeo.ecm.core.api.NuxeoGroup;
 import org.nuxeo.ecm.core.api.NuxeoPrincipal;
-
-import java.util.List;
 
 /**
  * @since 8.2
@@ -38,5 +41,14 @@ public class GroupMemberUsersPageProvider extends AbstractGroupMemberPageProvide
     @Override
     protected NuxeoPrincipal getMember(String id) {
         return getUserManager().getPrincipal(id);
+    }
+
+    /**
+     * @since 2025.25
+     */
+    @Override
+    protected Set<String> searchMemberIds(@Nonnull String query) {
+        var userManager = getUserManager();
+        return collectIds(userManager.searchUsers(query), userManager::getUserId);
     }
 }

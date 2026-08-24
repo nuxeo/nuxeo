@@ -20,11 +20,21 @@
 package org.nuxeo.ecm.platform.usermanager.providers;
 
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
+
+import jakarta.annotation.Nonnull;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import org.nuxeo.ecm.core.api.DocumentModel;
+import org.nuxeo.ecm.core.api.DocumentModelList;
 import org.nuxeo.ecm.core.api.NuxeoGroup;
+import org.nuxeo.ecm.directory.SizeLimitExceededException;
 import org.nuxeo.ecm.platform.query.api.AbstractPageProvider;
 import org.nuxeo.ecm.platform.query.api.PageProvider;
 import org.nuxeo.ecm.platform.usermanager.UserManager;
@@ -34,6 +44,8 @@ import org.nuxeo.runtime.api.Framework;
  * @since 8.2
  */
 public abstract class AbstractGroupMemberPageProvider<T> extends AbstractPageProvider<T> implements PageProvider<T> {
+
+    private static final Logger log = LogManager.getLogger(AbstractGroupMemberPageProvider.class);
 
     private static final long serialVersionUID = 1L;
 
@@ -55,36 +67,75 @@ public abstract class AbstractGroupMemberPageProvider<T> extends AbstractPagePro
             NuxeoGroup group = (NuxeoGroup) getParameters()[0];
             String query = null;
             if (getParameters().length > 1) {
-                query = (String) getParameters()[1];
+                // blank matches every directory entry: treat it as no query
+                query = StringUtils.trimToNull((String) getParameters()[1]);
             }
             List<String> members = getMembers(group);
 
-            // remove entries not starting with our query
-            if (StringUtils.isNotEmpty(query) && !"*".equals(query)) {
-                query = query.toLowerCase();
-                final Iterator<String> it = members.iterator();
-                while (it.hasNext()) {
-                    if (!it.next().toLowerCase().startsWith(query)) {
-                        it.remove();
-                    }
-                }
+            if (query != null && !"*".equals(query)) {
+                members = filterMembers(members, query);
             }
 
-            int limit = safeLongToInt(getCurrentPageOffset() + getPageSize());
-            if (limit > members.size()) {
-                limit = members.size();
-            }
+            long size = members.size();
+            long offset = Math.clamp(getCurrentPageOffset(), 0, size);
+            long limit = Math.clamp(offset + getPageSize(), offset, size);
 
-            for (String member : members.subList(safeLongToInt(getCurrentPageOffset()), limit)) {
+            for (String member : members.subList(safeLongToInt(offset), safeLongToInt(limit))) {
                 T object = getMember(member);
                 if (object != null) {
                     currentPage.add(object);
                 }
             }
 
-            setResultsCount(members.size());
+            setResultsCount(size);
         }
         return currentPage;
+    }
+
+    /**
+     * Retains the members matching the given pattern, on their directory's search fields or on their id.
+     *
+     * @since 2025.25
+     */
+    protected List<String> filterMembers(List<String> members, @Nonnull String query) {
+        String lowerCaseQuery = query.toLowerCase();
+        // id prefix matching predates 2025.25: keeps members findable by id whatever the directory searches on
+        Predicate<String> matches;
+        try {
+            Set<String> matchingIds = searchMemberIds(query);
+            matches = id -> matchingIds.contains(id) || id.toLowerCase().startsWith(lowerCaseQuery);
+        } catch (SizeLimitExceededException e) {
+            log.warn("Too many entries matching: {}, matching the members on their id only", query, e);
+            matches = id -> id.toLowerCase().startsWith(lowerCaseQuery);
+        }
+        return members.stream().filter(matches).toList();
+    }
+
+    /**
+     * Returns the ids of the directory entries matching the given pattern.
+     * <p>
+     * Returns none by default, leaving {@link #filterMembers} to match on the id only; override to match on the
+     * directory search fields.
+     *
+     * @throws SizeLimitExceededException if the matching entries cannot all be returned
+     * @since 2025.25
+     */
+    protected Set<String> searchMemberIds(@Nonnull String query) {
+        return Set.of();
+    }
+
+    /**
+     * Collects the ids of the given directory entries.
+     *
+     * @throws SizeLimitExceededException if the directory truncated the entries: an incomplete set would silently drop
+     *             matching members from the page
+     * @since 2025.25
+     */
+    protected Set<String> collectIds(DocumentModelList entries, Function<DocumentModel, String> idExtractor) {
+        if (entries.totalSize() == UNKNOWN_SIZE_AFTER_QUERY) {
+            throw new SizeLimitExceededException("Directory search results have been truncated");
+        }
+        return entries.stream().map(idExtractor).collect(Collectors.toSet());
     }
 
     protected abstract List<String> getMembers(NuxeoGroup group);
