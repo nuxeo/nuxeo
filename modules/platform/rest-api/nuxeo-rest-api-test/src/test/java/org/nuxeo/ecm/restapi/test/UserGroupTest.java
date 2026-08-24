@@ -713,6 +713,20 @@ public class UserGroupTest extends BaseUserTest {
         }
     }
 
+    /**
+     * @since 2025.25
+     */
+    @Test
+    public void itCanFilterGroupMembersByName() {
+        // no member username starts with either keyword: only name matching can return user1
+        httpClient.buildGetRequest("/group/group1/@users")
+                  .addQueryParameter("q", "Lennon")
+                  .executeAndConsume(new JsonNodeHandler(), node -> assertUserEntries(node, "user1"));
+        httpClient.buildGetRequest("/group/group1/@users")
+                  .addQueryParameter("q", "John")
+                  .executeAndConsume(new JsonNodeHandler(), node -> assertUserEntries(node, "user1"));
+    }
+
     @Test
     public void itDoesntWritePassword() {
         // When I call JSON for user1
