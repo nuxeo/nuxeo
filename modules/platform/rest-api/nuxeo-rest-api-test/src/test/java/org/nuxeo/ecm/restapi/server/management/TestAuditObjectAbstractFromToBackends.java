@@ -21,8 +21,10 @@ package org.nuxeo.ecm.restapi.server.management;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.nuxeo.audit.api.LogEntryConstants.LOG_EVENT_ID;
 import static org.nuxeo.audit.service.AuditComponent.DEFAULT_AUDIT_BACKEND;
 import static org.nuxeo.audit.test.MultiAuditFeature.OTHER_AUDIT_BACKEND;
+import static org.nuxeo.ecm.core.api.event.DocumentEventTypes.DOCUMENT_CREATED;
 
 import java.util.Map;
 
@@ -32,6 +34,7 @@ import org.junit.Test;
 import org.nuxeo.audit.api.AuditQueryBuilder;
 import org.nuxeo.audit.service.AuditService;
 import org.nuxeo.audit.test.MultiAuditFeature;
+import org.nuxeo.ecm.core.query.sql.model.Predicates;
 import org.nuxeo.ecm.restapi.test.BulkStatusJsonAssert;
 import org.nuxeo.ecm.restapi.test.ManagementBaseTest;
 import org.nuxeo.http.test.handler.JsonNodeHandler;
@@ -83,18 +86,61 @@ public abstract class TestAuditObjectAbstractFromToBackends extends ManagementBa
                                   });
         transactionalFeature.nextTransaction(); // wait for copy
 
+        assertBulkStatus(commandId, count);
+
+        assertEquals(count, fromBackend.queryLogs(countTotalQuery).getTotalSize());
+        assertEquals(count, targetBackend.queryLogs(countTotalQuery).getTotalSize());
+
+        assertCheckSearch(count, count);
+    }
+
+    @Test
+    public void testCopyQueryTo() {
+        var fromBackend = auditService.getAuditBackend(fromBackendName);
+        var targetBackend = auditService.getAuditBackend(targetBackendName);
+        // save the number of logs in the origin backend (repository init)
+        var countTotalQuery = new AuditQueryBuilder().countTotal(true).limit(1);
+        long count = fromBackend.queryLogs(countTotalQuery).getTotalSize();
+        // save the number of DOCUMENT_CREATED logs in the origin backend (repository init)
+        var countEventIdQuery = new AuditQueryBuilder().predicate(Predicates.eq(LOG_EVENT_ID, DOCUMENT_CREATED))
+                                                       .countTotal(true)
+                                                       .limit(1);
+        long countEventId = fromBackend.queryLogs(countEventIdQuery).getTotalSize();
+        // assert origin backend has DOCUMENT_CREATED logs
+        assertTrue(0 < countEventId);
+
+        // assert other backend is empty
+        assertEquals(0, targetBackend.queryLogs(countTotalQuery).getTotalSize());
+
+        var query = "SELECT * FROM %s WHERE %s = '%s'".formatted(fromBackendName, LOG_EVENT_ID, DOCUMENT_CREATED);
+        var commandId = httpClient.buildPostRequest("/management/audit/copy")
+                                  .entity(Map.of("query", query, "to", targetBackendName))
+                                  .executeAndThen(new JsonNodeHandler(), node -> {
+                                      assertBulkStatusScheduled(node);
+                                      return getBulkCommandId(node);
+                                  });
+        transactionalFeature.nextTransaction(); // wait for copy
+
+        assertBulkStatus(commandId, countEventId);
+
+        assertEquals(count, fromBackend.queryLogs(countTotalQuery).getTotalSize());
+        assertEquals(countEventId, targetBackend.queryLogs(countTotalQuery).getTotalSize());
+
+        assertCheckSearch(count, countEventId);
+    }
+
+    protected void assertBulkStatus(String commandId, long expectedCount) {
         httpClient.buildGetRequest("/management/bulk/" + commandId)
                   .executeAndConsume(new JsonNodeHandler(),
                           node -> BulkStatusJsonAssert.on(node)
                                                       .isCompleted()
                                                       .hasNoError()
-                                                      .hasProcessed(count)
+                                                      .hasProcessed(expectedCount)
                                                       .hasSkip(0)
-                                                      .hasTotal(count));
+                                                      .hasTotal(expectedCount));
+    }
 
-        assertEquals(count, fromBackend.queryLogs(countTotalQuery).getTotalSize());
-        assertEquals(count, targetBackend.queryLogs(countTotalQuery).getTotalSize());
-
+    protected void assertCheckSearch(long countFrom, long countTo) {
         httpClient.buildGetRequest("/management/audit/checkSearch")
                   .addQueryParameter("backend", fromBackendName)
                   .addQueryParameter("backend", targetBackendName)
@@ -108,7 +154,7 @@ public abstract class TestAuditObjectAbstractFromToBackends extends ManagementBa
                       var executionFrom = executions.get(fromBackendName);
                       assertNotNull(executionFrom);
                       assertTrue(executionFrom.get("duration").isTextual());
-                      assertEquals(count, executionFrom.get("resultsCount").asInt());
+                      assertEquals(countFrom, executionFrom.get("resultsCount").asInt());
                       assertEquals(0, executionFrom.get("resultsCountLimit").asInt());
                       var executionFromResults = executionFrom.get("results");
                       assertTrue(executionFromResults.isArray());
@@ -116,7 +162,7 @@ public abstract class TestAuditObjectAbstractFromToBackends extends ManagementBa
                       var executionTarget = executions.get(targetBackendName);
                       assertNotNull(executionTarget);
                       assertTrue(executionTarget.get("duration").isTextual());
-                      assertEquals(count, executionTarget.get("resultsCount").asInt());
+                      assertEquals(countTo, executionTarget.get("resultsCount").asInt());
                       assertEquals(0, executionTarget.get("resultsCountLimit").asInt());
                       var executionTargetResults = executionTarget.get("results");
                       assertTrue(executionTargetResults.isArray());

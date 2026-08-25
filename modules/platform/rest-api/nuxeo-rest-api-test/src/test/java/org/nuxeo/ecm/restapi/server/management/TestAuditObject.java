@@ -52,17 +52,44 @@ public class TestAuditObject extends ManagementBaseTest {
     // @since 2025.19
     @Test
     public void testCopyFromToParameters() {
+        var illegalMessageTo = "java.lang.IllegalArgumentException: provide 'to' parameter";
         httpClient.buildPostRequest("/management/audit/copy")
                   .entity(Map.of("from", DEFAULT_AUDIT_BACKEND))
                   .executeAndConsume(new JsonNodeHandler(SC_BAD_REQUEST),
-                          node -> assertEquals("java.lang.IllegalArgumentException: from and to cannot be blank",
-                                  JsonNodeHelper.getErrorMessage(node)));
+                          node -> assertEquals(illegalMessageTo, JsonNodeHelper.getErrorMessage(node)));
 
+        httpClient.buildPostRequest("/management/audit/copy")
+                  .entity(Map.of("query", "SELECT * FROM " + DEFAULT_AUDIT_BACKEND))
+                  .executeAndConsume(new JsonNodeHandler(SC_BAD_REQUEST),
+                          node -> assertEquals(illegalMessageTo, JsonNodeHelper.getErrorMessage(node)));
+
+        var illegalMessageFromQuery = "java.lang.IllegalArgumentException: provide either 'from' or 'query' parameter";
         httpClient.buildPostRequest("/management/audit/copy")
                   .entity(Map.of("to", DEFAULT_AUDIT_BACKEND))
                   .executeAndConsume(new JsonNodeHandler(SC_BAD_REQUEST),
-                          node -> assertEquals("java.lang.IllegalArgumentException: from and to cannot be blank",
-                                  JsonNodeHelper.getErrorMessage(node)));
+                          node -> assertEquals(illegalMessageFromQuery, JsonNodeHelper.getErrorMessage(node)));
+
+        httpClient.buildPostRequest("/management/audit/copy")
+                  .entity(Map.of("to", DEFAULT_AUDIT_BACKEND, "from", DEFAULT_AUDIT_BACKEND, "query",
+                          "SELECT * FROM " + DEFAULT_AUDIT_BACKEND))
+                  .executeAndConsume(new JsonNodeHandler(SC_BAD_REQUEST),
+                          node -> assertEquals(illegalMessageFromQuery, JsonNodeHelper.getErrorMessage(node)));
+
+        var illegalQueryMessage = "java.lang.IllegalArgumentException: invalid query";
+        httpClient.buildPostRequest("/management/audit/copy")
+                  .entity(Map.of("to", DEFAULT_AUDIT_BACKEND, "query", "SELECT *"))
+                  .executeAndConsume(new JsonNodeHandler(SC_BAD_REQUEST),
+                          node -> assertEquals(illegalQueryMessage, JsonNodeHelper.getErrorMessage(node)));
+
+        httpClient.buildPostRequest("/management/audit/copy")
+                  .entity(Map.of("to", DEFAULT_AUDIT_BACKEND, "query", DEFAULT_AUDIT_BACKEND))
+                  .executeAndConsume(new JsonNodeHandler(SC_BAD_REQUEST),
+                          node -> assertEquals(illegalQueryMessage, JsonNodeHelper.getErrorMessage(node)));
+
+        httpClient.buildPostRequest("/management/audit/copy")
+                  .entity(Map.of("to", DEFAULT_AUDIT_BACKEND, "from", "not valid"))
+                  .executeAndConsume(new JsonNodeHandler(SC_BAD_REQUEST),
+                          node -> assertEquals(illegalQueryMessage, JsonNodeHelper.getErrorMessage(node)));
     }
 
     // ---------------------

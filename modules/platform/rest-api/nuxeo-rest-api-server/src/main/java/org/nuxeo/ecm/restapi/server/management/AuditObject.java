@@ -45,6 +45,8 @@ import org.nuxeo.audit.service.AuditRouter;
 import org.nuxeo.ecm.core.bulk.BulkService;
 import org.nuxeo.ecm.core.bulk.message.BulkCommand;
 import org.nuxeo.ecm.core.bulk.message.BulkStatus;
+import org.nuxeo.ecm.core.query.QueryParseException;
+import org.nuxeo.ecm.core.query.sql.SQLQueryParser;
 import org.nuxeo.ecm.platform.query.api.PageProviderCheckRequest;
 import org.nuxeo.ecm.platform.query.api.PageProviderCheckResult;
 import org.nuxeo.ecm.platform.query.api.PageProviderService;
@@ -63,11 +65,22 @@ public class AuditObject extends AbstractResource<ResourceTypeImpl> {
 
     @POST
     @Path("/copy")
-    public BulkStatus copyFromTo(@FormParam("from") String from, @FormParam("to") String to) {
-        if (isBlank(from) || isBlank(to)) {
-            throw new IllegalArgumentException("from and to cannot be blank");
+    public BulkStatus copyFromTo(@FormParam("from") String from, @FormParam("to") String to,
+            @FormParam("query") String query) {
+        if (isBlank(from) == isBlank(query)) {
+            throw new IllegalArgumentException("provide either 'from' or 'query' parameter");
         }
-        String query = "SELECT * FROM " + from;
+        if (isBlank(to)) {
+            throw new IllegalArgumentException("provide 'to' parameter");
+        }
+        if (isBlank(query)) {
+            query = "SELECT * FROM " + from;
+        }
+        try {
+            SQLQueryParser.parse(query);
+        } catch (QueryParseException e) {
+            throw new IllegalArgumentException("invalid query", e);
+        }
         var command = new BulkCommand.Builder(ACTION_NAME, query, SYSTEM_USERNAME).useQueryBuilderScroller()
                                                                                   .param(PARAMETER_BACKEND_NAME, to)
                                                                                   .setExclusive(true)
