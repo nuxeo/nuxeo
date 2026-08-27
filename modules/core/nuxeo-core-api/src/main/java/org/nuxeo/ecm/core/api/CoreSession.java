@@ -1651,6 +1651,25 @@ public interface CoreSession {
     String getChangeToken(DocumentRef ref);
 
     /**
+     * Gets the current system change token for the document.
+     * <p>
+     * The system change token increments on every write, unconditionally and atomically, so the stored value is
+     * strictly monotonic per document and a reliable per-document revision marker when read fresh. For a proxy, this is
+     * the proxy's own token and not its target's.
+     * <p>
+     * The value read right after a write is locally incremented rather than re-read from the store, so it can look
+     * plausibly bumped yet be wrong under concurrency: N concurrent writers each observe {@code base+1} while the store
+     * converges to {@code base+N}. A fresh read (a new document load) is required to obtain the authoritative value.
+     *
+     * @param ref the document reference
+     * @return the system change token, or {@code null} if change tokens are disabled
+     * @since 2025.25
+     */
+    default Long getSystemChangeToken(DocumentRef ref) {
+        return null;
+    }
+
+    /**
      * Gets a document if it exists, otherwise creates it. This is done atomically to prevent different threads from
      * trying to create the same document. If the document did not exist and is therefore created, the current
      * transaction is committed and the newly-created document is also committed in its own transaction.

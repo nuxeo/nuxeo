@@ -369,6 +369,14 @@ public class SQLDocumentLive extends BaseDocument<Node> implements SQLDocument {
     }
 
     @Override
+    public Long getSystemChangeToken() {
+        if (!session.isChangeTokenEnabled()) {
+            return null;
+        }
+        return (Long) getPropertyValue(Model.MAIN_SYS_CHANGE_TOKEN_PROP);
+    }
+
+    @Override
     public boolean validateUserVisibleChangeToken(String userVisibleChangeToken) {
         if (userVisibleChangeToken == null) {
             return true;

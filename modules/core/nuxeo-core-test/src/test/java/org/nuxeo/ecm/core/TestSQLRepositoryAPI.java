@@ -5219,6 +5219,9 @@ public class TestSQLRepositoryAPI {
         String token = doc.getChangeToken();
         if (isChangeTokenEnabled()) {
             assertEquals("0-0", token);
+            assertEquals(Long.valueOf(0), doc.getSystemChangeToken());
+        } else {
+            assertNull(doc.getSystemChangeToken());
         }
 
         // now change the doc
@@ -5233,6 +5236,7 @@ public class TestSQLRepositoryAPI {
         assertNotEquals(token, token2);
         if (isChangeTokenEnabled()) {
             assertEquals("1-0", token2);
+            assertEquals(Long.valueOf(1), doc.getSystemChangeToken());
         }
 
         // change the doc again as a user change
@@ -5249,6 +5253,7 @@ public class TestSQLRepositoryAPI {
         assertNotEquals(token2, token3);
         if (isChangeTokenEnabled()) {
             assertEquals("2-1", token3);
+            assertEquals(Long.valueOf(2), doc.getSystemChangeToken());
         }
 
         // change token is available on a detached document
@@ -5413,6 +5418,8 @@ public class TestSQLRepositoryAPI {
         String proxyToken = proxy.getChangeToken();
         if (isChangeTokenEnabled()) {
             assertEquals("0-0/0-0", proxyToken);
+            // the proxy's own system token, tracking the proxy entity only (not the target)
+            assertEquals(Long.valueOf(0), proxy.getSystemChangeToken());
         }
 
         // change the live document and check token
@@ -5424,14 +5431,19 @@ public class TestSQLRepositoryAPI {
         String proxyToken2 = proxy.getChangeToken();
         if (isChangeTokenEnabled()) {
             assertEquals("0-0/1-0", proxyToken2);
+            // a target-only change does not advance the proxy's own system token
+            assertEquals(Long.valueOf(0), proxy.getSystemChangeToken());
         }
 
         // now change the proxy itself and re-check token
         session.move(proxy.getRef(), new PathRef("/"), "renamedproxy");
         session.save();
+        proxy = session.getDocument(proxy.getRef());
         String proxyToken3 = proxy.getChangeToken();
         if (isChangeTokenEnabled()) {
             assertEquals("1-0/1-0", proxyToken3);
+            // a change to the proxy itself advances its own system token
+            assertEquals(Long.valueOf(1), proxy.getSystemChangeToken());
         }
     }
 

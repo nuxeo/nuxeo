@@ -1013,6 +1013,14 @@ public class DBSDocument extends BaseDocument<State> {
     }
 
     @Override
+    public Long getSystemChangeToken() {
+        if (!session.changeTokenEnabled) {
+            return null;
+        }
+        return docState.getSysChangeToken();
+    }
+
+    @Override
     public boolean validateUserVisibleChangeToken(String userVisibleChangeToken) {
         if (userVisibleChangeToken == null) {
             return true;

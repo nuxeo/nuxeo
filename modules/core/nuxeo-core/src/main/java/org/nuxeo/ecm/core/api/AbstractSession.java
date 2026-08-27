@@ -2807,6 +2807,12 @@ public abstract class AbstractSession implements CoreSession, Serializable {
     }
 
     @Override
+    public Long getSystemChangeToken(DocumentRef ref) {
+        Document doc = resolveReference(ref);
+        return doc.getSystemChangeToken();
+    }
+
+    @Override
     public void orderBefore(DocumentRef parent, String src, String dest) {
         if ((src == null) || (src.equals(dest))) {
             return;

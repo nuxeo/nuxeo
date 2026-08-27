@@ -479,6 +479,24 @@ public interface Document {
     String getChangeToken();
 
     /**
+     * Gets the current system change token for this document.
+     * <p>
+     * The system change token increments on every write, unconditionally and atomically, so the stored value is
+     * strictly monotonic per document and a reliable per-document revision marker when read fresh. For a proxy, this is
+     * the proxy's own token and not its target's.
+     * <p>
+     * The value read right after a write is locally incremented rather than re-read from the store, so it can look
+     * plausibly bumped yet be wrong under concurrency: N concurrent writers each observe {@code base+1} while the store
+     * converges to {@code base+N}. A fresh read (a new document load) is required to obtain the authoritative value.
+     *
+     * @return the system change token, or {@code null} if change tokens are disabled
+     * @since 2025.25
+     */
+    default Long getSystemChangeToken() {
+        return null;
+    }
+
+    /**
      * Validates that the passed user-visible change token is compatible with the one for this document.
      *
      * @return {@code false} if the change token is not valid

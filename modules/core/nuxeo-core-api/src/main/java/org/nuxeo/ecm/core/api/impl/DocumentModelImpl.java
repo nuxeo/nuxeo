@@ -1516,6 +1516,15 @@ public class DocumentModelImpl implements DocumentModel, Cloneable {
         return changeToken;
     }
 
+    @Override
+    public Long getSystemChangeToken() {
+        if (ref == null || !isAttached()) {
+            // detached document: no reliable system change token
+            return null;
+        }
+        return getSession().getSystemChangeToken(ref);
+    }
+
     /**
      * Sets the document id. May be useful when detaching from a repo and attaching to another one or when unmarshalling
      * a documentModel from a XML or JSON representation

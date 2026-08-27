@@ -244,6 +244,11 @@ public class SQLDocumentProxy implements SQLDocument {
     }
 
     @Override
+    public Long getSystemChangeToken() {
+        return proxy.getSystemChangeToken();
+    }
+
+    @Override
     public boolean validateUserVisibleChangeToken(String userVisibleChangeToken) {
         if (userVisibleChangeToken == null) {
             return true;
