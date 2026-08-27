@@ -36,6 +36,7 @@ import org.nuxeo.runtime.test.runner.RunnerFeature;
 @Deploy("org.nuxeo.ecm.platform.login.token:OSGI-INF/token-authentication-contrib.xml")
 @Deploy("org.nuxeo.ecm.platform.login.token:OSGI-INF/token-authentication-directory-types.xml")
 @Deploy("org.nuxeo.ecm.platform.login.token:OSGI-INF/token-authentication-framework.xml")
+@Deploy("org.nuxeo.ecm.platform.login.token:OSGI-INF/token-authentication-cache-contrib.xml")
 @Deploy("org.nuxeo.ecm.platform.login.token.test:OSGI-INF/test-token-authentication-directory-contrib.xml")
 @Features({ JWTFeature.class, OAuthFeature.class, PlatformFeature.class })
 public class TokenAuthenticationServiceFeature implements RunnerFeature {
