@@ -268,9 +268,13 @@ public class TestLibKafka {
         long deadline = System.currentTimeMillis() + Duration.ofSeconds(30).toMillis();
         try (Producer<String, String> producer = new KafkaProducer<>(getProducerProperties())) {
             while (System.currentTimeMillis() < deadline) {
-                List<PartitionInfo> infos = producer.partitionsFor(topic);
-                if (infos.size() == partitions && infos.stream().allMatch(info -> info.leader() != null)) {
-                    return;
+                try {
+                    List<PartitionInfo> infos = producer.partitionsFor(topic);
+                    if (infos.size() == partitions && infos.stream().allMatch(info -> info.leader() != null)) {
+                        return;
+                    }
+                } catch (UnknownTopicOrPartitionException | NotLeaderOrFollowerException e) {
+                    // metadata not propagated yet right after topic creation, keep polling
                 }
                 try {
                     Thread.sleep(200);
