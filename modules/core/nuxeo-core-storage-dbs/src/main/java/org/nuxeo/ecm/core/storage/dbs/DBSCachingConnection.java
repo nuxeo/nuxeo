@@ -311,8 +311,8 @@ public class DBSCachingConnection implements DBSConnection {
         doPutInCache(stateId, state);
         long current = writeClock.get();
         if (current != readStamp) {
-            // a write occurred between the read and this put: the value may be stale, do not leave it in the cache
-            cache.invalidate(stateId);
+            // a write occurred during the read: drop both cache entries to avoid serving a stale value
+            doEvictFromCache(stateId, state);
             log.debug("Write eviction detected between read and putInCache for id={}, dropping possibly "
                     + "stale cache entry (readStamp={}, writeClock={})", stateId, readStamp, current);
         }
@@ -323,6 +323,14 @@ public class DBSCachingConnection implements DBSConnection {
         Object stateParentId = state.get(KEY_PARENT_ID);
         if (stateParentId != null) {
             childCache.put(computeChildCacheKey(stateParentId.toString(), state.get(KEY_NAME).toString()), stateId);
+        }
+    }
+
+    private void doEvictFromCache(String stateId, State state) {
+        cache.invalidate(stateId);
+        Object stateParentId = state.get(KEY_PARENT_ID);
+        if (stateParentId != null) {
+            childCache.invalidate(computeChildCacheKey(stateParentId.toString(), state.get(KEY_NAME).toString()));
         }
     }
 
