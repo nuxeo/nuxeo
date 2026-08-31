@@ -1648,7 +1648,12 @@ public class PersistenceContext {
                     || key.equals(Model.MAIN_BASE_VERSION_KEY) || key.equals(Model.MAIN_IS_VERSION_KEY)
                     || key.equals(Model.MAIN_IS_RECORD_KEY) || key.equals(Model.MAIN_IS_FLEXIBLE_RECORD_KEY)
                     || key.equals(Model.MAIN_RETAINED_PROPS_KEY) || key.equals(Model.MAIN_RETAIN_UNTIL_KEY)
-                    || key.equals(Model.MAIN_HAS_LEGAL_HOLD_KEY)) {
+                    || key.equals(Model.MAIN_HAS_LEGAL_HOLD_KEY)
+                    // the system change token is a per-document revision counter: a restore is a new modification, not
+                    // a revert of the counter. Keep the live doc's current (higher) token so it stays monotonic;
+                    // copying the version's older token would regress it and make a revision-monotonic index _version
+                    // reject the restored payload.
+                    || key.equals(Model.MAIN_SYS_CHANGE_TOKEN_KEY)) {
                 continue;
             }
             overwriteRow.putNew(key, versionHier.get(key));

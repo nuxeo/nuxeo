@@ -718,6 +718,11 @@ public class DBSSession extends BaseSession {
             case KEY_IS_RECORD:
             case KEY_RETAIN_UNTIL:
             case KEY_HAS_LEGAL_HOLD:
+                // the system change token is a per-document revision counter: a restore is a new modification, not a
+                // revert of the counter. Keep the live doc's current (higher) token so it stays monotonic; copying the
+                // version's older token would regress it and make a revision-monotonic index _version reject the
+                // restored payload.
+            case KEY_SYS_CHANGE_TOKEN:
                 return true;
         }
         return false;
