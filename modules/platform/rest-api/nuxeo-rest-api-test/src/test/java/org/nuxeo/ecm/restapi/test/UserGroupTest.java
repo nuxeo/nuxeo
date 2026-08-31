@@ -718,7 +718,7 @@ public class UserGroupTest extends BaseUserTest {
      */
     @Test
     public void itCanFilterGroupMembersByName() {
-        // user1 is John Lennon: no member username matches
+        // no member username starts with either keyword: only name matching can return user1
         httpClient.buildGetRequest("/group/group1/@users")
                   .addQueryParameter("q", "Lennon")
                   .executeAndConsume(new JsonNodeHandler(), node -> assertUserEntries(node, "user1"));
