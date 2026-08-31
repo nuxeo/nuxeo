@@ -206,10 +206,10 @@ public class TestLibKafka {
         props.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG,
                 "org.apache.kafka.common.serialization.StringSerializer");
         props.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, "org.apache.kafka.common.serialization.StringSerializer");
-        // Avoid out of order error during retry when topic is wrongly reported as ready after creation in KRaft mode
+        // Keep retries from reordering records
         props.put(ProducerConfig.MAX_IN_FLIGHT_REQUESTS_PER_CONNECTION, 1);
-        // default
-        props.put(ProducerConfig.RETRIES_CONFIG, 0); // default
+        // Absorb the retriable NotLeaderOrFollowerException during KRaft leader election right after topic creation
+        props.put(ProducerConfig.RETRIES_CONFIG, Integer.MAX_VALUE);
         props.put(ProducerConfig.ACKS_CONFIG, "1"); // default
         props.put(ProducerConfig.BATCH_SIZE_CONFIG, 16384); // default
         return props;
