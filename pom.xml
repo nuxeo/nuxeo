@@ -84,7 +84,7 @@
     <apache.poi.version>5.5.1</apache.poi.version>
     <jodreport.version>2.4.0</jodreport.version>
     <jxls.version>3.2.0</jxls.version>
-    <keycloak.version>26.7.2</keycloak.version>
+    <keycloak.version>26.7.3</keycloak.version>
     <keycloak.policy.enforcer.version>26.0.12</keycloak.policy.enforcer.version>
     <keycloak.adapters.version>25.0.3</keycloak.adapters.version>
     <xdocreport.version>2.2.0</xdocreport.version>
@@ -95,7 +95,7 @@
     <box.api.version>1.1.0</box.api.version>
     <pdfbox.version>3.0.7</pdfbox.version>
     <pdfbox.jbig2.version>3.0.5</pdfbox.jbig2.version>
-    <aws.version>2.54.2</aws.version>
+    <aws.version>2.54.3</aws.version>
     <gcp.version>2.68.0</gcp.version>
     <jackson1.version>1.9.13</jackson1.version>
     <jackson.bom.version>2.22.2</jackson.bom.version>
@@ -152,7 +152,7 @@
     <amqp.client.version>5.35.0</amqp.client.version>
     <opencensus.version>0.31.1</opencensus.version>
     <prometheus.client.version>0.11.0</prometheus.client.version>
-    <protobuf.java.version>4.36.0</protobuf.java.version>
+    <protobuf.java.version>4.36.1</protobuf.java.version>
     <opensaml.version>5.2.3</opensaml.version>
     <quartz.version>2.5.2</quartz.version>
     <mockito.version>5.23.0</mockito.version>
