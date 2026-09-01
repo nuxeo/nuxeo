@@ -90,12 +90,12 @@
     <xdocreport.version>2.2.0</xdocreport.version>
     <google.http.client.version>1.47.1</google.http.client.version>
     <google.oauth.client.version>1.39.0</google.oauth.client.version>
-    <google.api.client.version>2.9.0</google.api.client.version>
+    <google.api.client.version>2.9.1</google.api.client.version>
     <google.api.drive.version>v2-rev20201130-1.31.0</google.api.drive.version>
     <box.api.version>1.1.0</box.api.version>
     <pdfbox.version>3.0.7</pdfbox.version>
     <pdfbox.jbig2.version>3.0.5</pdfbox.jbig2.version>
-    <aws.version>2.54.3</aws.version>
+    <aws.version>2.54.4</aws.version>
     <gcp.version>2.68.0</gcp.version>
     <jackson1.version>1.9.13</jackson1.version>
     <jackson.bom.version>2.22.2</jackson.bom.version>
@@ -3872,12 +3872,12 @@
       <dependency>
         <groupId>io.grpc</groupId>
         <artifactId>grpc-api</artifactId>
-        <version>1.83.1</version>
+        <version>1.84.0</version>
       </dependency>
       <dependency>
         <groupId>io.grpc</groupId>
         <artifactId>grpc-context</artifactId>
-        <version>1.83.1</version>
+        <version>1.84.0</version>
       </dependency>
 
       <dependency>
