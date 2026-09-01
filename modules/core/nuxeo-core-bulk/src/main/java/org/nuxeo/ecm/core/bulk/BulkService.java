@@ -1,5 +1,5 @@
 /*
- * (C) Copyright 2018 Nuxeo (http://nuxeo.com/) and others.
+ * (C) Copyright 2018-2026 Nuxeo (http://nuxeo.com/) and others.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -51,9 +51,9 @@ public interface BulkService extends AsyncService<String, BulkStatus, Map<String
     String submit(BulkCommand command);
 
     /**
-     * Submits a {@link BulkCommand} that will be processed asynchronously only if the transaction commits
-     * successfully (nothing will be submitted in case of transaction rollback).
-     * Note that the {@link #getStatus(Serializable)} will return an unknown state until transaction is committed.
+     * Submits a {@link BulkCommand} that will be processed asynchronously only if the transaction commits successfully
+     * (nothing will be submitted in case of transaction rollback). Note that the {@link #getStatus(Serializable)} will
+     * return an unknown state until transaction is committed.
      *
      * @since 2021.18
      * @param command the command to submit
