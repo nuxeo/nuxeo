@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.nuxeo.ecm.core.api.AsyncService;
+import org.nuxeo.ecm.core.api.ConcurrentUpdateException;
 import org.nuxeo.ecm.core.bulk.message.BulkBucket;
 import org.nuxeo.ecm.core.bulk.message.BulkCommand;
 import org.nuxeo.ecm.core.bulk.message.BulkStatus;
@@ -44,7 +45,7 @@ public interface BulkService extends AsyncService<String, BulkStatus, Map<String
      * (the method is not transactional).
      *
      * @throws IllegalArgumentException when the command is invalid
-     * @throws IllegalStateException when the bulk action is exclusive and another one is already running
+     * @throws ConcurrentUpdateException when the bulk action is exclusive and another one is already running
      * @param command the command to submit
      * @return a unique bulk command identifier
      */

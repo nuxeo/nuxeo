@@ -44,7 +44,6 @@ import jakarta.ws.rs.QueryParam;
 
 import org.apache.commons.collections4.CollectionUtils;
 import org.nuxeo.audit.service.AuditService;
-import org.nuxeo.ecm.core.api.ConcurrentUpdateException;
 import org.nuxeo.ecm.core.api.DocumentModel;
 import org.nuxeo.ecm.core.api.NuxeoException;
 import org.nuxeo.ecm.core.bulk.BulkService;
@@ -144,9 +143,6 @@ public class SearchObject extends AbstractResource<ResourceTypeImpl> {
             String commandId = isBlank(query) ? searchIndexingService.reindexRepository(repository, indexes)
                     : searchIndexingService.reindexDocuments(repository, query, queryLimit, indexes);
             return bulkService.getStatus(commandId);
-        } catch (IllegalStateException e) {
-            // exclusive bulk command
-            throw new ConcurrentUpdateException(e.getMessage(), e);
         } catch (RuntimeServiceException e) {
             // unable to drop the index, security reason or alias
             throw new NuxeoException(e.getMessage(), SC_BAD_REQUEST);

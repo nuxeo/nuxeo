@@ -28,7 +28,6 @@ import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 
-import org.nuxeo.ecm.core.api.ConcurrentUpdateException;
 import org.nuxeo.ecm.core.bulk.BulkService;
 import org.nuxeo.ecm.core.bulk.message.BulkCommand;
 import org.nuxeo.ecm.core.bulk.message.BulkStatus;
@@ -53,13 +52,9 @@ public class WorkflowsObject extends AbstractResource<ResourceTypeImpl> {
     @Path("orphaned")
     public BulkStatus garbageCollectRoutes() {
         BulkService bulkService = Framework.getService(BulkService.class);
-        try {
-            String commandId = bulkService.submit(
-                    new BulkCommand.Builder(GC_ROUTES_ACTION_NAME, ALL_WORKFLOWS_QUERY, SYSTEM_USERNAME).repository(
-                            ctx.getCoreSession().getRepositoryName()).setExclusive(true).build());
-            return bulkService.getStatus(commandId);
-        } catch (IllegalStateException e) {
-            throw new ConcurrentUpdateException(e.getMessage(), e);
-        }
+        String commandId = bulkService.submit(
+                new BulkCommand.Builder(GC_ROUTES_ACTION_NAME, ALL_WORKFLOWS_QUERY, SYSTEM_USERNAME).repository(
+                        ctx.getCoreSession().getRepositoryName()).setExclusive(true).build());
+        return bulkService.getStatus(commandId);
     }
 }
