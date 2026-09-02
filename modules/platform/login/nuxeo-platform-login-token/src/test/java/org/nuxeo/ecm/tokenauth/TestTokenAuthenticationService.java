@@ -192,6 +192,11 @@ public class TestTokenAuthenticationService {
         assertEquals(5L, desc.getTTL());
         assertEquals(1000L, Long.parseLong(desc.options.get(OPTION_MAX_SIZE)));
 
+        CacheDescriptor descNoRef = ((CacheServiceImpl) cacheService).getCacheDescriptor(
+                "authTokens-entry-cache-noref");
+        assertEquals(5L, descNoRef.getTTL());
+        assertEquals(1000L, Long.parseLong(descNoRef.options.get(OPTION_MAX_SIZE)));
+
         String token = tokenAuthenticationService.acquireToken("joe", "myFavoriteApp", "Ubuntu box 64 bits",
                 "This is my personal box", "rw");
 
