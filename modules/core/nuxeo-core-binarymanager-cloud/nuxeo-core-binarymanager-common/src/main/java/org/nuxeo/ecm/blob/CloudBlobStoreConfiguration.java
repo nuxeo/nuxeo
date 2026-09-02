@@ -108,6 +108,13 @@ public abstract class CloudBlobStoreConfiguration extends AbstractBlobStoreConfi
     }
 
     /**
+     * Whether the cloud storage object version id is embedded in the blob key stored in the Nuxeo repository.
+     * <p>
+     * Enabled only when the key strategy is {@link KeyStrategyDocId} and versioning is enabled at the cloud storage
+     * level. When enabled, each blob key carries the version id of its cloud object, so a blob update creates a new
+     * object version instead of overwriting the previous document version's content.
+     *
+     * @return {@code true} if blob keys carry the cloud storage object version id
      * @since 2025.15
      */
     public boolean useVersion() {
@@ -118,6 +125,9 @@ public abstract class CloudBlobStoreConfiguration extends AbstractBlobStoreConfi
     }
 
     /**
+     * Whether object versioning is enabled at the cloud storage level.
+     *
+     * @return {@code true} if the underlying cloud storage has versioning enabled
      * @since 2025.15
      */
     protected abstract boolean isVersioningEnabled();

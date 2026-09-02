@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<component name="org.nuxeo.ecm.blob.test.dummy-cloud" version="1.0.0">
+  <extension target="org.nuxeo.ecm.core.blob.BlobManager" point="configuration">
+    <blobprovider name="dummy-noversioning">
+      <class>org.nuxeo.ecm.blob.DummyCloudBlobProvider</class>
+      <!-- record forces KeyStrategyDocId -->
+      <property name="record">true</property>
+    </blobprovider>
+    <blobprovider name="dummy-versioning">
+      <class>org.nuxeo.ecm.blob.DummyCloudBlobProvider</class>
+      <property name="record">true</property>
+      <property name="emulateVersioning">true</property>
+    </blobprovider>
+  </extension>
+</component>

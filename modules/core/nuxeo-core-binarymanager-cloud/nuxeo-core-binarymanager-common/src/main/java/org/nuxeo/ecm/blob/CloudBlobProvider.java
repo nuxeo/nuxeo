@@ -22,14 +22,19 @@ import java.io.IOException;
 import java.util.Map;
 
 import org.apache.commons.lang3.reflect.TypeUtils;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.nuxeo.ecm.core.api.NuxeoException;
 import org.nuxeo.ecm.core.blob.BlobStoreBlobProvider;
 import org.nuxeo.ecm.core.blob.KeyStrategy;
+import org.nuxeo.ecm.core.blob.KeyStrategyDocId;
 
 /**
  * @since 2025.11
  */
 public abstract class CloudBlobProvider<T extends CloudBlobStoreConfiguration> extends BlobStoreBlobProvider {
+
+    private static final Logger log = LogManager.getLogger(CloudBlobProvider.class);
 
     public T config;
 
@@ -45,6 +50,10 @@ public abstract class CloudBlobProvider<T extends CloudBlobStoreConfiguration> e
             throw new NuxeoException("Unable to initialize BlobProvider with id: " + blobProviderId, e);
         }
         super.initialize(blobProviderId, properties);
+        if (getKeyStrategy() instanceof KeyStrategyDocId && !config.isVersioningEnabled()) {
+            log.warn("Cloud storage versioning must be enabled for blob provider '{}' using KeyStrategyDocId",
+                    blobProviderId);
+        }
     }
 
     @Override

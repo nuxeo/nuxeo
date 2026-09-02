@@ -521,7 +521,7 @@ public class S3BlobStoreConfiguration extends CloudBlobStoreConfiguration {
         } catch (SdkServiceException e) {
             if (e.statusCode() == HttpStatus.SC_NOT_IMPLEMENTED) {
                 // minio does not implement versioning
-                log.warn("Versioning not implemented for bucket: {}: {}", () -> bucketName, e::getMessage);
+                log.debug("Versioning not implemented for bucket: {}: {}", () -> bucketName, e::getMessage);
                 log.debug(e, e);
                 return false;
             }
