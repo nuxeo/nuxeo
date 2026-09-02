@@ -1,5 +1,5 @@
 /*
- * (C) Copyright 2012 Nuxeo SA (http://nuxeo.com/) and others.
+ * (C) Copyright 2012-2026 Nuxeo SA (http://nuxeo.com/) and others.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,6 +23,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.nuxeo.ecm.core.cache.CacheDescriptor.OPTION_MAX_SIZE;
 
 import java.util.Calendar;
 import java.util.HashSet;
@@ -41,14 +42,25 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.nuxeo.ecm.core.api.DocumentModel;
 import org.nuxeo.ecm.core.api.DocumentModelList;
+import org.nuxeo.ecm.core.cache.CacheDescriptor;
+import org.nuxeo.ecm.core.cache.CacheService;
+import org.nuxeo.ecm.core.cache.CacheServiceImpl;
 import org.nuxeo.ecm.core.query.sql.model.QueryBuilder;
 import org.nuxeo.ecm.core.test.CoreFeature;
+import org.nuxeo.ecm.directory.Directory;
+import org.nuxeo.ecm.directory.DirectoryCache;
 import org.nuxeo.ecm.directory.Session;
 import org.nuxeo.ecm.directory.api.DirectoryService;
 import org.nuxeo.ecm.tokenauth.io.AuthenticationToken;
 import org.nuxeo.ecm.tokenauth.service.TokenAuthenticationService;
+import org.nuxeo.runtime.metrics.MetricsService;
 import org.nuxeo.runtime.test.runner.Features;
 import org.nuxeo.runtime.test.runner.FeaturesRunner;
+
+import io.dropwizard.metrics5.Counter;
+import io.dropwizard.metrics5.MetricName;
+import io.dropwizard.metrics5.MetricRegistry;
+import io.dropwizard.metrics5.SharedMetricRegistries;
 
 /**
  * Tests the {@link TokenAuthenticationService}.
@@ -67,6 +79,9 @@ public class TestTokenAuthenticationService {
 
     @Inject
     protected DirectoryService directoryService;
+
+    @Inject
+    protected CacheService cacheService;
 
     @Inject
     protected CoreFeature coreFeature;
@@ -162,6 +177,43 @@ public class TestTokenAuthenticationService {
 
         tokenAuthenticationService.revokeToken(token);
         assertNull(tokenAuthenticationService.getUserName(token));
+    }
+
+    @Test
+    public void testGetUserNameUsesDirectoryCache() throws TokenAuthenticationException {
+
+        // Assert the directory is wired to its own dedicated cache, not the generic fallback
+        Directory dir = directoryService.getDirectory("authTokens");
+        DirectoryCache dirCache = dir.getCache();
+        assertEquals("authTokens-entry-cache", dirCache.getEntryCache().getName());
+        assertEquals("authTokens-entry-cache-noref", dirCache.getEntryCacheWithoutReferences().getName());
+
+        CacheDescriptor desc = ((CacheServiceImpl) cacheService).getCacheDescriptor("authTokens-entry-cache");
+        assertEquals(5L, desc.getTTL());
+        assertEquals(1000L, Long.parseLong(desc.options.get(OPTION_MAX_SIZE)));
+
+        CacheDescriptor descNoRef = ((CacheServiceImpl) cacheService).getCacheDescriptor(
+                "authTokens-entry-cache-noref");
+        assertEquals(5L, descNoRef.getTTL());
+        assertEquals(1000L, Long.parseLong(descNoRef.options.get(OPTION_MAX_SIZE)));
+
+        String token = tokenAuthenticationService.acquireToken("joe", "myFavoriteApp", "Ubuntu box 64 bits",
+                "This is my personal box", "rw");
+
+        MetricRegistry registry = SharedMetricRegistries.getOrCreate(MetricsService.class.getName());
+        Counter hits = registry.counter(MetricName.build("nuxeo", "directories", "directory", "cache", "hit")
+                                                  .tagged("directory", "authTokens"));
+        Counter misses = registry.counter(MetricName.build("nuxeo", "directories", "directory", "cache", "miss")
+                                                    .tagged("directory", "authTokens"));
+        long hitsBefore = hits.getCount();
+        long missesBefore = misses.getCount();
+
+        assertEquals("joe", tokenAuthenticationService.getUserName(token));
+        assertEquals("joe", tokenAuthenticationService.getUserName(token));
+
+        // first lookup is a miss (fills the cache), the second is a hit
+        assertEquals(missesBefore + 1, misses.getCount());
+        assertEquals(hitsBefore + 1, hits.getCount());
     }
 
     @Test

@@ -15,9 +15,8 @@
           <group>__Nobody__</group>
         </permission>
       </permissions>
-      <!-- Set cache to 5 minutes -->
-      <cacheTimeout>300</cacheTimeout>
-      <cacheMaxSize>1000</cacheMaxSize>
+      <cacheEntryName>authTokens-entry-cache</cacheEntryName>
+      <cacheEntryWithoutReferencesName>authTokens-entry-cache-noref</cacheEntryWithoutReferencesName>
     </directory>
 
   </extension>

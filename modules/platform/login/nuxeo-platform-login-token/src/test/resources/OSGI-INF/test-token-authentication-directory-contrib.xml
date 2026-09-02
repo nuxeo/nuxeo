@@ -16,6 +16,8 @@
           <group>__Nobody__</group>
         </permission>
       </permissions>
+      <cacheEntryName>authTokens-entry-cache</cacheEntryName>
+      <cacheEntryWithoutReferencesName>authTokens-entry-cache-noref</cacheEntryWithoutReferencesName>
     </directory>
 
   </extension>

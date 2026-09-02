@@ -304,6 +304,12 @@ nuxeo.stream.health.check.delay=36h
 nuxeo.jwt.secret=
 nuxeo.jwt.defaultTTL=3600
 
+# Token authentication cache, avoids a directory lookup on every authenticated request
+# ttl is in minutes
+nuxeo.tokenauth.cache.ttl=5
+nuxeo.tokenauth.cache.maxSize=1000
+nuxeo.tokenauth.cache.concurrencyLevel=10
+
 # Metrics
 metrics.enabled=false
 metrics.filter.name=default
