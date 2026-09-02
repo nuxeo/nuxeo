@@ -54,6 +54,16 @@ public class BulkIndexingRequest implements Serializable {
         return index;
     }
 
+    /**
+     * Returns the batch-level external {@code _version} (a load-time microsecond timestamp shared by every request in
+     * the batch).
+     *
+     * @deprecated since 2025.25, this stamp-order version cannot arbitrate concurrent cross-node bulks of the same
+     *             document; prefer the per-document {@link IndexingRequest#getVersion()}. Still required as the
+     *             fallback when {@link IndexingRequest#hasVersion()} is {@code false}, hence not yet marked for
+     *             removal.
+     */
+    @Deprecated(since = "2025.25")
     public long getVersion() {
         return version;
     }

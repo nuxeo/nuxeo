@@ -49,6 +49,30 @@ public class IndexingRequest implements Serializable {
 
     protected String source;
 
+    /**
+     * Revision-monotonic OpenSearch external {@code _version} for this document, or {@link #NO_VERSION} when not set
+     * (the caller then falls back to the batch version).
+     *
+     * @since 2025.25
+     */
+    protected long version = NO_VERSION;
+
+    /**
+     * Sentinel meaning no per-document version was computed; consumers fall back to
+     * {@link BulkIndexingRequest#getVersion()}.
+     *
+     * @since 2025.25
+     */
+    public static final long NO_VERSION = -1L;
+
+    /**
+     * Additive base keeping every token-derived version above the legacy timestamp space (µs, ~1.79×10¹⁵ in 2026), so a
+     * document still carrying an old timestamp {@code _version} is accepted on its first new write without a reindex.
+     *
+     * @since 2025.25
+     */
+    public static final long VERSION_BASE = 2_000_000_000_000_000L;
+
     private IndexingRequest(boolean delete, boolean recurse, String documentId, String documentPath, String source) {
         this.delete = delete;
         this.recurse = recurse;
@@ -72,6 +96,17 @@ public class IndexingRequest implements Serializable {
 
     public static IndexingRequest upsertWithSource(String documentId, String source) {
         return new IndexingRequest(false, false, documentId, null, source);
+    }
+
+    /**
+     * Builds an upsert carrying its revision-monotonic external {@code _version} (see {@link #computeVersion}).
+     *
+     * @since 2025.25
+     */
+    public static IndexingRequest upsertWithSourceAndVersion(String documentId, String source, long version) {
+        var request = new IndexingRequest(false, false, documentId, null, source);
+        request.setVersion(version);
+        return request;
     }
 
     public static IndexingRequest delete(String documentId) {
@@ -113,6 +148,50 @@ public class IndexingRequest implements Serializable {
     @Nullable
     public String getSource() {
         return source;
+    }
+
+    /**
+     * Sets the revision-monotonic external {@code _version} for this document.
+     *
+     * @since 2025.25
+     */
+    protected void setVersion(long version) {
+        this.version = version;
+    }
+
+    /**
+     * Returns the per-document revision-monotonic external {@code _version}, or {@link #NO_VERSION} when none was
+     * computed (the caller then falls back to the batch version).
+     *
+     * @since 2025.25
+     */
+    public long getVersion() {
+        return version;
+    }
+
+    /**
+     * Whether a per-document version was computed for this request.
+     *
+     * @since 2025.25
+     */
+    public boolean hasVersion() {
+        return version != NO_VERSION;
+    }
+
+    /**
+     * Computes the revision-monotonic external {@code _version} from a document's system change token:
+     * {@code VERSION_BASE + token}. The token is strictly monotonic per document, so a higher revision yields a higher
+     * version regardless of stamp order; combined with {@code external_gte} versioning a stale bulk is rejected while a
+     * same-revision reindex still overwrites. Returns {@link #NO_VERSION} when the token is {@code null} (change tokens
+     * disabled or non-persistent document), so the caller keeps the legacy timestamp version.
+     *
+     * @since 2025.25
+     */
+    public static long computeVersion(@Nullable Long systemChangeToken) {
+        if (systemChangeToken == null) {
+            return NO_VERSION;
+        }
+        return VERSION_BASE + systemChangeToken;
     }
 
     @Override

@@ -32,6 +32,7 @@ import org.junit.runner.RunWith;
 import org.nuxeo.ecm.core.search.BulkIndexingRequest;
 import org.nuxeo.ecm.core.search.IndexingRequest;
 import org.nuxeo.ecm.core.search.SearchClient;
+import org.nuxeo.ecm.core.search.SearchIndex;
 import org.nuxeo.ecm.core.search.SearchIndexingService;
 import org.nuxeo.ecm.core.search.SearchService;
 import org.nuxeo.runtime.test.runner.Features;
@@ -91,6 +92,36 @@ public class TestOpenSearchSearchClient {
         requestBuilder.add(IndexingRequest.delete("bar"));
         client.indexDocuments(requestBuilder.build(searchIndex));
         assertNull(client.getDocument(searchIndex.index(), "bar"));
+    }
+
+    @Test
+    public void testExternalGteVersioning() {
+        var searchIndex = service.getSearchIndex(service.getDefaultIndexName());
+        SearchClient client = indexingService.getClient(searchIndex.client());
+        long base = IndexingRequest.VERSION_BASE;
+
+        // index revision N
+        indexVersioned(client, searchIndex, "rev", "revision N", base + 2);
+        assertTrue(client.getDocument(searchIndex.index(), "rev").contains("revision N"));
+
+        // a stale revision N-1 arriving later is rejected: payload stays at N
+        indexVersioned(client, searchIndex, "rev", "revision N-1", base + 1);
+        assertTrue("stale N-1 must not overwrite N",
+                client.getDocument(searchIndex.index(), "rev").contains("revision N"));
+
+        // an equal revision N overwrites (external_gte accepts equal), so a same-token reindex still applies
+        indexVersioned(client, searchIndex, "rev", "revision N again", base + 2);
+        assertTrue("equal revision N must overwrite (external_gte)",
+                client.getDocument(searchIndex.index(), "rev").contains("revision N again"));
+    }
+
+    protected void indexVersioned(SearchClient client, SearchIndex searchIndex, String id, String title, long version) {
+        ObjectNode node = MAPPER.createObjectNode();
+        node.put("id", id);
+        node.put("title", title);
+        var requestBuilder = BulkIndexingRequest.buildRequest(true);
+        requestBuilder.add(IndexingRequest.upsertWithSourceAndVersion(id, node.toString(), version));
+        client.indexDocuments(requestBuilder.build(searchIndex));
     }
 
     protected IndexingRequest createRequest(String id, String title) {

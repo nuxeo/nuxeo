@@ -77,6 +77,14 @@ public class SearchServiceImpl implements SearchService, SearchIndexingService {
      */
     public static final String RELATION_INDEXING_ENABLED_PROP = "nuxeo.search.indexing.relation.enabled";
 
+    /**
+     * Whether to derive the OpenSearch external {@code _version} from the document's system change token
+     * (revision-monotonic) instead of the legacy load-time microsecond timestamp. Defaults to {@code true}.
+     *
+     * @since 2025.25
+     */
+    protected static final String REVISION_VERSION_ENABLED_PROP = "nuxeo.search.indexing.revisionVersion.enabled";
+
     protected static final int LOAD_SOURCES_TIMEOUT = (int) Duration.ofMinutes(1).toSeconds();
 
     protected static final ObjectMapper MAPPER = new ObjectMapper();
@@ -94,6 +102,9 @@ public class SearchServiceImpl implements SearchService, SearchIndexingService {
     protected final Map<String, List<String>> repoToIndexes = new HashMap<>();
 
     protected final Map<String, IndexingJsonWriter> indexToJsonWriter = new HashMap<>();
+
+    // one-shot guard so the "revision version enabled but change tokens disabled" misconfiguration is logged once
+    protected volatile boolean missingChangeTokenWarned;
 
     protected final String defaultRepository;
 
@@ -145,6 +156,21 @@ public class SearchServiceImpl implements SearchService, SearchIndexingService {
      */
     public static String getFromClause() {
         return Framework.isBooleanPropertyTrue(RELATION_INDEXING_ENABLED_PROP) ? "Document, Relation" : "Document";
+    }
+
+    /**
+     * Whether the revision-monotonic {@code _version} is enabled. Defaults to {@code true}; set
+     * {@link #REVISION_VERSION_ENABLED_PROP} to {@code false} to restore the legacy timestamp version.
+     * <p>
+     * Enabling is effectively one-way: once a document has received a token-derived version (≥
+     * {@link IndexingRequest#VERSION_BASE}), the legacy microsecond-timestamp version (~1.8×10¹⁵) is strictly lower and
+     * would be rejected by {@code external_gte}, so subsequent updates would silently stop being indexed. Disabling
+     * therefore requires recreating (reindexing) the index.
+     *
+     * @since 2025.25
+     */
+    protected static boolean isRevisionVersionEnabled() {
+        return !"false".equalsIgnoreCase(Framework.getProperty(REVISION_VERSION_ENABLED_PROP, "true"));
     }
 
     @Override
@@ -245,12 +271,27 @@ public class SearchServiceImpl implements SearchService, SearchIndexingService {
                 documents = loadDocuments(session, documentIds);
             }
             IndexingJsonWriter writer = indexToJsonWriter.get(bulk.getSearchIndex().index());
+            boolean revisionVersion = isRevisionVersionEnabled();
             for (DocumentModel doc : documents) {
                 String json = json(writer, doc);
-                bulk.getRequests()
-                    .stream()
-                    .filter(r -> r.getDocumentId().equals(doc.getId()))
-                    .forEach(r -> r.setSource(json));
+                // Revision-monotonic external _version from the SAME loaded state's system change token, so version and
+                // payload share the same revision. computeVersion returns NO_VERSION when the token is null (change
+                // tokens disabled on the repository), which silently falls back to the legacy batch timestamp version.
+                Long systemChangeToken = revisionVersion ? doc.getSystemChangeToken() : null;
+                if (revisionVersion && systemChangeToken == null && !missingChangeTokenWarned) {
+                    missingChangeTokenWarned = true;
+                    log.warn("Revision-monotonic _version is enabled ({}=true) but the repository has no system change"
+                            + " token (change tokens disabled): indexing falls back to the legacy timestamp version,"
+                            + " which cannot arbitrate concurrent cross-node indexing. Enable change tokens"
+                            + " (nuxeo.changetoken.enabled=true) or disable {}.", REVISION_VERSION_ENABLED_PROP,
+                            REVISION_VERSION_ENABLED_PROP);
+                }
+                long version = revisionVersion ? IndexingRequest.computeVersion(systemChangeToken)
+                        : IndexingRequest.NO_VERSION;
+                bulk.getRequests().stream().filter(r -> r.getDocumentId().equals(doc.getId())).forEach(r -> {
+                    r.setSource(json);
+                    r.setVersion(version);
+                });
             }
         });
         log.debug("Loaded");

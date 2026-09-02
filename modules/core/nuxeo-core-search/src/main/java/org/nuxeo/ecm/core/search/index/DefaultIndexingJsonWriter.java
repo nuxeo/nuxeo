@@ -168,6 +168,11 @@ public class DefaultIndexingJsonWriter implements IndexingJsonWriter {
             }
         }
         jg.writeStringField("ecm:changeToken", doc.getChangeToken());
+        // System change token drives the revision-monotonic _version; emitted for observability and reindex tooling.
+        Long systemChangeToken = doc.getSystemChangeToken();
+        if (systemChangeToken != null) {
+            jg.writeNumberField("ecm:systemChangeToken", systemChangeToken);
+        }
         Long pos = doc.getPos();
         if (pos != null) {
             jg.writeNumberField("ecm:pos", pos);

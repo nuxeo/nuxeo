@@ -101,34 +101,63 @@ public class BaseCoreSearchFeature implements RunnerFeature {
         }
     }
 
-    public static void assertIndexedBefore(String documentId, long timestamp) {
-        assertIndexedBefore(Framework.getService(SearchService.class).getDefaultIndexName(), documentId, timestamp);
+    /**
+     * Asserts the document was not reindexed with a <em>strictly higher</em> revision than {@code referenceVersion}.
+     * <p>
+     * Limitation: index versioning uses {@code external_gte}, so a same-token reindex (path/ancestor denormalization
+     * does not bump the token) is accepted and leaves {@code _version == referenceVersion}, which this assertion still
+     * passes. It therefore proves "no newer revision was indexed", not "no indexing happened at all". For the latter,
+     * assert on an observable side effect of the payload instead.
+     */
+    public static void assertIndexedBefore(String documentId, long referenceVersion) {
+        assertIndexedBefore(Framework.getService(SearchService.class).getDefaultIndexName(), documentId,
+                referenceVersion);
     }
 
-    public static void assertIndexedBefore(String index, String documentId, long timestamp) {
+    public static void assertIndexedBefore(String index, String documentId, long referenceVersion) {
         var searchIndex = Framework.getService(SearchService.class).getSearchIndex(index);
         SearchClient client = Framework.getService(SearchIndexingService.class).getClient(searchIndex.client());
         Long version = client.getDocumentVersion(searchIndex.index(), documentId);
         assertNotNull("Doc: " + documentId + " not found in index: " + searchIndex, version);
-        if (timestamp < version) {
-            fail("Doc: " + documentId + " in indexed after " + (timestamp - version) + "ms: " + searchIndex
-                    + ", version in index:\n" + formatJson(client.getDocument(searchIndex.index(), documentId)));
+        if (referenceVersion < version) {
+            fail("Doc: " + documentId + " was reindexed after the reference version on: " + searchIndex
+                    + ", reference version: " + referenceVersion + ", version in index:\n"
+                    + formatJson(client.getDocument(searchIndex.index(), documentId)));
         }
     }
 
-    public static void assertIndexedSince(String documentId, long timestamp) {
-        assertIndexedSince(Framework.getService(SearchService.class).getDefaultIndexName(), documentId, timestamp);
+    public static void assertIndexedSince(String documentId, long referenceVersion) {
+        assertIndexedSince(Framework.getService(SearchService.class).getDefaultIndexName(), documentId,
+                referenceVersion);
     }
 
-    public static void assertIndexedSince(String index, String documentId, long timestamp) {
+    public static void assertIndexedSince(String index, String documentId, long referenceVersion) {
         var searchIndex = Framework.getService(SearchService.class).getSearchIndex(index);
         SearchClient client = Framework.getService(SearchIndexingService.class).getClient(searchIndex.client());
         Long version = client.getDocumentVersion(searchIndex.index(), documentId);
         assertNotNull("Doc: " + documentId + " not found in index: " + searchIndex, version);
-        if (timestamp > version) {
-            fail("Doc: " + documentId + " in index is " + (timestamp - version) + "ms too old on: " + searchIndex
-                    + ", version in index:\n" + formatJson(client.getDocument(searchIndex.index(), documentId)));
+        if (referenceVersion > version) {
+            fail("Doc: " + documentId + " in index is older than the reference version on: " + searchIndex
+                    + ", reference version: " + referenceVersion + ", version in index:\n"
+                    + formatJson(client.getDocument(searchIndex.index(), documentId)));
         }
+    }
+
+    /**
+     * Returns the current external {@code _version} of an indexed document, as a reference for
+     * {@link #assertIndexedSince} / {@link #assertIndexedBefore}. Index versions are monotonic non-decreasing across
+     * indexings, so comparing later indexings against a captured version is version-scheme-agnostic. Returns {@code 0}
+     * when not indexed.
+     */
+    public static long indexedVersion(String documentId) {
+        return indexedVersion(Framework.getService(SearchService.class).getDefaultIndexName(), documentId);
+    }
+
+    public static long indexedVersion(String index, String documentId) {
+        var searchIndex = Framework.getService(SearchService.class).getSearchIndex(index);
+        SearchClient client = Framework.getService(SearchIndexingService.class).getClient(searchIndex.client());
+        Long version = client.getDocumentVersion(searchIndex.index(), documentId);
+        return version == null ? 0L : version;
     }
 
     public static void assertIndexedContains(String documentId, String match) {

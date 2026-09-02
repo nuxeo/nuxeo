@@ -28,6 +28,7 @@ import static org.nuxeo.ecm.core.search.BaseCoreSearchFeature.assertIndexedConta
 import static org.nuxeo.ecm.core.search.BaseCoreSearchFeature.assertIndexedNotContains;
 import static org.nuxeo.ecm.core.search.BaseCoreSearchFeature.assertIndexedSince;
 import static org.nuxeo.ecm.core.search.BaseCoreSearchFeature.assertNotIndexed;
+import static org.nuxeo.ecm.core.search.BaseCoreSearchFeature.indexedVersion;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -42,7 +43,6 @@ import jakarta.inject.Inject;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.nuxeo.common.utils.Timestamp;
 import org.nuxeo.ecm.core.api.AbstractSession;
 import org.nuxeo.ecm.core.api.Blob;
 import org.nuxeo.ecm.core.api.Blobs;
@@ -121,9 +121,8 @@ public class TestSearchIndexing {
             doc = session.createDocument(doc);
             docs.add(doc.getId());
         }
-        final long t1 = System.currentTimeMillis();
         txFeature.nextTransaction();
-        docs.forEach(doc -> assertIndexedSince(doc, t1));
+        docs.forEach(doc -> assertIndexedSince(doc, 0L));
 
         List<String> updatedDocs = new ArrayList<>();
         for (int i = 0; i < 2; i++) {
@@ -132,9 +131,12 @@ public class TestSearchIndexing {
             doc = session.saveDocument(doc);
             updatedDocs.add(doc.getId());
         }
-        final long t2 = System.currentTimeMillis();
         txFeature.nextTransaction();
-        updatedDocs.forEach(doc -> assertIndexedSince(doc, t2));
+        // the update must be visible in the index, not merely the create (a version bump alone would pass even if the
+        // update indexing never ran)
+        for (int i = 0; i < updatedDocs.size(); i++) {
+            assertIndexedContains(updatedDocs.get(i), "Description TestMe" + i);
+        }
     }
 
     @Test
@@ -144,10 +146,9 @@ public class TestSearchIndexing {
         ((DocumentModelImpl) doc).setId(UUID.randomUUID().toString());
         doc.setPropertyValue("dc:title", "TestMe");
         session.importDocuments(Collections.singletonList(doc));
-        final long t1 = System.currentTimeMillis();
         assertNotIndexed(doc.getId());
         txFeature.nextTransaction();
-        assertIndexedSince(doc.getId(), t1);
+        assertIndexedSince(doc.getId(), 0L);
     }
 
     @Test
@@ -171,9 +172,8 @@ public class TestSearchIndexing {
         DocumentModel doc = session.createDocumentModel("/", "testDoc", "File");
         doc.setPropertyValue("dc:title", "TestMe");
         doc = session.createDocument(doc);
-        final long t1 = System.currentTimeMillis();
         txFeature.nextTransaction();
-        assertIndexedSince(doc.getId(), t1);
+        assertIndexedSince(doc.getId(), 0L);
 
         // now delete the document
         session.removeDocument(doc.getRef());
@@ -191,9 +191,8 @@ public class TestSearchIndexing {
             doc = session.createDocument(doc);
             docs.add(doc.getId());
         }
-        final long t1 = Timestamp.currentTimeMicros();
         txFeature.nextTransaction();
-        docs.forEach(doc -> assertIndexedSince(doc, t1));
+        docs.forEach(doc -> assertIndexedSince(doc, 0L));
 
         List<String> updatedDocs = new ArrayList<>();
         for (int i = 0; i < 2; i++) {
@@ -203,9 +202,11 @@ public class TestSearchIndexing {
             updatedDocs.add(doc.getId());
             docs.remove(doc.getId());
         }
-        final long t2 = Timestamp.currentTimeMicros();
+        // reference version: the highest index version across all docs after the first indexing round; the updated
+        // docs get a strictly higher version on reindex, the untouched docs keep a version at or below it
+        final long t2 = docs.stream().mapToLong(BaseCoreSearchFeature::indexedVersion).max().orElse(0L);
         txFeature.nextTransaction();
-        updatedDocs.forEach(doc -> assertIndexedSince(doc, t2));
+        updatedDocs.forEach(doc -> assertIndexedSince(doc, t2 + 1));
         docs.forEach(doc -> assertIndexedBefore(doc, t2));
     }
 
@@ -216,9 +217,8 @@ public class TestSearchIndexing {
         holder.setBlob(new StringBlob("You know for search"));
         doc = session.createDocument(doc);
         session.save();
-        final long t1 = Timestamp.currentTimeMicros();
         txFeature.nextTransaction();
-        assertIndexedSince(doc.getId(), t1);
+        assertIndexedSince(doc.getId(), 0L);
         assertIndexedContains(doc.getId(), "You know for search");
     }
 
@@ -258,23 +258,24 @@ public class TestSearchIndexing {
         doc = session.createDocument(doc);
         // publish
         DocumentModel proxy = session.publishDocument(doc, folder);
-        final long t1 = Timestamp.currentTimeMicros();
         txFeature.nextTransaction();
         String versionId = proxy.getSourceId();
-        assertIndexedSince(proxy.getId(), t1);
-        assertIndexedSince(versionId, t1);
-        assertIndexedSince(doc.getId(), t1);
+        assertIndexedSince(proxy.getId(), 0L);
+        assertIndexedSince(versionId, 0L);
+        assertIndexedSince(doc.getId(), 0L);
 
+        // reference versions captured after publishing indexing, unpublish must not reindex doc and version
+        final long versionRef = indexedVersion(versionId);
+        final long docRef = indexedVersion(doc.getId());
         // unpublish
         session.removeDocument(proxy.getRef());
-        final long t2 = Timestamp.currentTimeMicros();
         txFeature.nextTransaction();
 
         // no more proxy
         assertNotIndexed(proxy.getId());
         // no change on doc and version
-        assertIndexedBefore(versionId, t2);
-        assertIndexedBefore(doc.getId(), t2);
+        assertIndexedBefore(versionId, versionRef);
+        assertIndexedBefore(doc.getId(), docRef);
     }
 
     @Test
@@ -320,25 +321,22 @@ public class TestSearchIndexing {
     }
 
     protected void shouldUnIndexUsingTrashService(DocumentModel folder, DocumentModel doc) {
-        final long t1 = Timestamp.currentTimeMicros();
         txFeature.nextTransaction();
-        assertIndexedSince(folder.getId(), t1);
-        assertIndexedSince(doc.getId(), t1);
+        assertIndexedSince(folder.getId(), 0L);
+        assertIndexedSince(doc.getId(), 0L);
 
         trashService.trashDocument(doc);
 
-        final long t2 = Timestamp.currentTimeMicros();
         txFeature.nextTransaction();
-        assertIndexedSince(doc.getId(), t2);
+        assertIndexedSince(doc.getId(), 0L);
         assertIndexedContains(folder.getId(), "\"ecm:isTrashed\":false");
         assertIndexedContains(doc.getId(), "\"ecm:isTrashed\":true");
 
         doc = session.getDocument(doc.getRef());
         trashService.untrashDocument(doc);
 
-        final long t3 = Timestamp.currentTimeMicros();
         txFeature.nextTransaction();
-        assertIndexedSince(doc.getId(), t3);
+        assertIndexedSince(doc.getId(), 0L);
 
         assertIndexedContains(folder.getId(), "\"ecm:isTrashed\":false");
         assertIndexedContains(doc.getId(), "\"ecm:isTrashed\":false");
@@ -354,17 +352,17 @@ public class TestSearchIndexing {
         DocumentModel doc = session.createDocumentModel("/", "file", "File");
         doc = session.createDocument(doc);
         txFeature.nextTransaction();
+        final long docRef = indexedVersion(doc.getId());
 
         DocumentRef src = doc.getRef();
         DocumentRef dst = new PathRef("/");
         DocumentModel dstDoc = session.copy(src, dst, "file2");
         session.save();
-        final long t1 = Timestamp.currentTimeMicros();
         txFeature.nextTransaction();
 
-        assertIndexedSince(dstDoc.getId(), t1);
+        assertIndexedSince(dstDoc.getId(), 0L);
         // no update on doc
-        assertIndexedBefore(doc.getId(), t1);
+        assertIndexedBefore(doc.getId(), docRef);
     }
 
     @Test
@@ -418,9 +416,8 @@ public class TestSearchIndexing {
         DocumentModel folder = session.createDocumentModel("/", "section", "Folder");
         session.createDocument(folder);
         folder = session.saveDocument(folder); // generate a WARN and an UPDATE command
-        final long t1 = Timestamp.currentTimeMicros();
         txFeature.nextTransaction();
-        assertIndexedSince(folder.getId(), t1);
+        assertIndexedSince(folder.getId(), 0L);
     }
 
     @Test
@@ -443,14 +440,14 @@ public class TestSearchIndexing {
         assertIndexedContains(file2.getId(), "\"ecm:pos\":1");
         assertIndexedContains(file3.getId(), "\"ecm:pos\":2");
         assertIndexedContains(folder4.getId(), "\"ecm:pos\":3");
-        final long t1 = Timestamp.currentTimeMicros();
+        final long fileInSubfolderRef = indexedVersion(fileInSubfolder.getId());
         session.orderBefore(ofolder.getRef(), "testfile3", "testfile2");
         txFeature.nextTransaction();
         assertIndexedContains(file1.getId(), "\"ecm:pos\":0");
         assertIndexedContains(file2.getId(), "\"ecm:pos\":2");
         assertIndexedContains(file3.getId(), "\"ecm:pos\":1");
         // this one was not reindexed
-        assertIndexedBefore(fileInSubfolder.getId(), t1);
+        assertIndexedBefore(fileInSubfolder.getId(), fileInSubfolderRef);
     }
 
     @Test
@@ -469,14 +466,13 @@ public class TestSearchIndexing {
         folder.setPropertyValue("dc:title", "v2");
         folder = session.saveDocument(folder);
         DocumentRef v2 = folder.checkIn(VersioningOption.MAJOR, "update");
-        final long t1 = Timestamp.currentTimeMicros();
         txFeature.nextTransaction();
         // 3 docs (2 files + 1 folder checkout) + 2 versions of folder
-        assertIndexedSince(folder.getId(), t1);
-        assertIndexedSince(file1.getId(), t1);
-        assertIndexedSince(file2.getId(), t1);
-        assertIndexedSince((String) v1.reference(), t1);
-        assertIndexedSince((String) v2.reference(), t1);
+        assertIndexedSince(folder.getId(), 0L);
+        assertIndexedSince(file1.getId(), 0L);
+        assertIndexedSince(file2.getId(), 0L);
+        assertIndexedSince((String) v1.reference(), 0L);
+        assertIndexedSince((String) v2.reference(), 0L);
 
         // delete the first version
         session.removeDocument(v1);
@@ -486,9 +482,8 @@ public class TestSearchIndexing {
 
     @Test
     public void shouldIndexLatestVersions() {
-        final long t1 = Timestamp.currentTimeMicros();
         List<String> ids = createADocumentWith3Versions();
-        ids.forEach(id -> assertIndexedSince(id, t1));
+        ids.forEach(id -> assertIndexedSince(id, 0L));
 
         String v3 = ids.getLast();
         assertIndexedContains(v3, "\"ecm:isLatestVersion\":true");
@@ -543,9 +538,10 @@ public class TestSearchIndexing {
         v2VM.setLabel("2.0");
         DocumentModel v2Doc = session.getDocumentWithVersion(new IdRef(doc), v2VM);
         session.restoreToVersion(new IdRef(doc), v2Doc.getRef());
-        final long t1 = Timestamp.currentTimeMicros();
         txFeature.nextTransaction();
-        assertIndexedSince(doc, t1);
+        // the restore must reindex the live doc with the restored v2 state (title "v2"); a version bump alone would
+        // pass even if the restore indexing never ran
+        assertIndexedContains(doc, "\"v2\"");
     }
 
     /*
