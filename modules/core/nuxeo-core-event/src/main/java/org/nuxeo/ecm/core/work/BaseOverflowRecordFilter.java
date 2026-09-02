@@ -131,7 +131,10 @@ public abstract class BaseOverflowRecordFilter implements RecordFilter {
         EnumSet<Record.Flag> flags = EnumSet.copyOf(record.getFlags());
         flags.add(Record.Flag.EXTERNAL_VALUE);
         storeValue(getUniqRecordKey(record), record.getData());
-        return new Record(record.getKey(), null, record.getWatermark(), flags);
+        Record overflow = new Record(record.getKey(), null, record.getWatermark(), flags);
+        // the Record constructor captures the current thread's marker, not the record's one
+        overflow.setCausalityMarker(record.getCausalityMarker());
+        return overflow;
     }
 
     protected String getUniqRecordKey(Record record) {
@@ -154,7 +157,10 @@ public abstract class BaseOverflowRecordFilter implements RecordFilter {
             }
             EnumSet<Record.Flag> flags = record.getFlags();
             flags.remove(Record.Flag.EXTERNAL_VALUE);
-            return new Record(record.getKey(), value, record.getWatermark(), flags);
+            Record restored = new Record(record.getKey(), value, record.getWatermark(), flags);
+            // the Record constructor captures the current thread's marker, not the record's one
+            restored.setCausalityMarker(record.getCausalityMarker());
+            return restored;
         }
         return record;
     }

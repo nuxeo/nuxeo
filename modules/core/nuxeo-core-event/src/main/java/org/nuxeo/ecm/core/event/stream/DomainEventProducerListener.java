@@ -34,6 +34,7 @@ import org.apache.logging.log4j.Logger;
 import org.nuxeo.ecm.core.event.Event;
 import org.nuxeo.ecm.core.event.EventListener;
 import org.nuxeo.ecm.core.event.EventService;
+import org.nuxeo.lib.stream.CausalityContext;
 import org.nuxeo.lib.stream.computation.Record;
 import org.nuxeo.lib.stream.computation.StreamManager;
 import org.nuxeo.lib.stream.log.LogOffset;
@@ -104,11 +105,15 @@ public class DomainEventProducerListener implements EventListener, Synchronizati
 
     protected void produceDomainEvents() {
         StreamService streamService = Framework.getService(StreamService.class);
+        // run after commit: getCurrent() holds this transaction's publish offset (t:), overwriting the begin-of-tx
+        // floor (s:) eager producers captured at addEvent time so consumers gate on this transaction's invalidations
+        String marker = CausalityContext.getCurrent();
         for (DomainEventProducer producer : producers.get()) {
             List<Record> records = producer.getDomainEvents();
             if (records.isEmpty()) {
                 continue;
             }
+            records.forEach(record -> record.setCausalityMarker(marker));
             log.debug("Writing domain events");
             StreamManager streamManager = streamService.getStreamManager();
             String stream = producer.getStream();

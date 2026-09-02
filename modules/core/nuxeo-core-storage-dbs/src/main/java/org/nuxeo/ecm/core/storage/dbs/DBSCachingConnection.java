@@ -357,11 +357,9 @@ public class DBSCachingConnection implements DBSConnection {
         bumpWriteClock();
     }
 
-    /** Bumps the write clock, if any, so in-flight reads that snapshotted an earlier value drop their put. */
+    /** Bumps the write clock so in-flight reads that snapshotted an earlier value drop their put. */
     private void bumpWriteClock() {
-        if (writeClock != null) {
-            writeClock.incrementAndGet();
-        }
+        writeClock.incrementAndGet();
     }
 
     protected void sendInvalidationsToOthers() {
@@ -479,6 +477,7 @@ public class DBSCachingConnection implements DBSConnection {
             if (invals != null && !invals.isEmpty()) {
                 if (invals.all) {
                     cache.invalidateAll();
+                    // childCache is unguarded by the cache monitor on purpose: Guava's invalidateAll is thread-safe
                     childCache.invalidateAll();
                     // bump so any in-flight read that snapshotted an earlier clock drops its put
                     bumpWriteClock();
