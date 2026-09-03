@@ -510,7 +510,8 @@ public class BulkCommand implements Serializable {
 
         /**
          * When set to {@code true} only one command of this action per repository can be scheduled or running.
-         * Submitting exclusive command while one is already running raises an exception.
+         * Submitting an exclusive command while one is already running raises a
+         * {@link org.nuxeo.ecm.core.api.ConcurrentUpdateException}.
          *
          * @since 2023.4
          */

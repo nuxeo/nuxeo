@@ -47,6 +47,7 @@ import javax.transaction.TransactionManager;
 
 import org.apache.commons.collections4.map.PassiveExpiringMap;
 import org.apache.logging.log4j.Logger;
+import org.nuxeo.ecm.core.api.ConcurrentUpdateException;
 import org.nuxeo.ecm.core.api.NuxeoException;
 import org.nuxeo.ecm.core.api.repository.RepositoryManager;
 import org.nuxeo.ecm.core.api.scroll.ScrollService;
@@ -255,14 +256,14 @@ public class BulkServiceImpl implements BulkService, Synchronization {
         if (existingCommand != null) {
             BulkStatus.State state = getStatus(existingCommand).getState();
             if (state != UNKNOWN && state != COMPLETED && state != ABORTED) {
-                throw new IllegalStateException(
+                throw new ConcurrentUpdateException(
                         String.format("Bulk Action: %s is exclusive, command: %s is already running",
                                 command.getAction(), existingCommand));
             }
         }
         if (!kv.compareAndSet(key, existingCommand, command.getId(), EXCLUSIVE_TTL_SECONDS)) {
             existingCommand = kv.getString(key);
-            throw new IllegalStateException(
+            throw new ConcurrentUpdateException(
                     String.format("Bulk Action: %s is exclusive, command: %s is already running", command.getAction(),
                             existingCommand));
         }

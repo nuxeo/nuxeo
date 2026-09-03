@@ -32,7 +32,6 @@ import javax.ws.rs.QueryParam;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.nuxeo.ecm.core.api.ConcurrentUpdateException;
 import org.nuxeo.ecm.core.blob.scroll.RepositoryBlobScroll;
 import org.nuxeo.ecm.core.bulk.BulkService;
 import org.nuxeo.ecm.core.bulk.message.BulkCommand;
@@ -75,11 +74,7 @@ public class BlobsObject extends AbstractResource<ResourceTypeImpl> {
         }
         BulkCommand command = builder.build();
         log.warn("Starting Blobs Full GC: {}", command);
-        try {
-            String commandId = bulkService.submit(command);
-            return bulkService.getStatus(commandId);
-        } catch (IllegalStateException e) {
-            throw new ConcurrentUpdateException(e.getMessage(), e);
-        }
+        String commandId = bulkService.submit(command);
+        return bulkService.getStatus(commandId);
     }
 }

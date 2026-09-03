@@ -30,7 +30,6 @@ import javax.ws.rs.Path;
 import javax.ws.rs.Produces;
 
 import org.apache.commons.lang3.StringUtils;
-import org.nuxeo.ecm.core.api.ConcurrentUpdateException;
 import org.nuxeo.ecm.core.bulk.BulkService;
 import org.nuxeo.ecm.core.bulk.message.BulkCommand;
 import org.nuxeo.ecm.core.bulk.message.BulkStatus;
@@ -62,16 +61,12 @@ public class PicturesObject extends AbstractResource<ResourceTypeImpl> {
         boolean entireRepository = StringUtils.isBlank(query);
         String finalQuery = StringUtils.defaultIfBlank(query, PICTURES_DEFAULT_QUERY);
         BulkService bulkService = Framework.getService(BulkService.class);
-        try {
-            String commandId = bulkService.submit(new BulkCommand.Builder(RecomputeViewsAction.ACTION_NAME_BG,
-                    finalQuery, SYSTEM_USERNAME).orElseAction(RecomputeViewsAction.ACTION_NAME)
-                                                .repository(ctx.getCoreSession().getRepositoryName())
-                                                .setExclusive(entireRepository)
-                                                .param(RecomputeViewsAction.PARAM_XPATH, "file:content")
-                                                .build());
-            return bulkService.getStatus(commandId);
-        } catch (IllegalStateException e) {
-            throw new ConcurrentUpdateException(e.getMessage(), e);
-        }
+        String commandId = bulkService.submit(new BulkCommand.Builder(RecomputeViewsAction.ACTION_NAME_BG,
+                finalQuery, SYSTEM_USERNAME).orElseAction(RecomputeViewsAction.ACTION_NAME)
+                                            .repository(ctx.getCoreSession().getRepositoryName())
+                                            .setExclusive(entireRepository)
+                                            .param(RecomputeViewsAction.PARAM_XPATH, "file:content")
+                                            .build());
+        return bulkService.getStatus(commandId);
     }
 }

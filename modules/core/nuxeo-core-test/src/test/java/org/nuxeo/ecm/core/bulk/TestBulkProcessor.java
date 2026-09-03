@@ -47,6 +47,7 @@ import javax.inject.Inject;
 import org.apache.logging.log4j.Logger;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.nuxeo.ecm.core.api.ConcurrentUpdateException;
 import org.nuxeo.ecm.core.api.CoreSession;
 import org.nuxeo.ecm.core.api.DocumentModel;
 import org.nuxeo.ecm.core.bulk.action.SetPropertiesAction;
@@ -290,7 +291,7 @@ public class TestBulkProcessor {
         // check exclusive command
         String commandId = service.submit(
                 new BulkCommand.Builder("dummyExclusive", "SELECT * FROM File", "Administrator").build());
-        assertThrows("Should not be able to submit another exclusive bulk command.", IllegalStateException.class,
+        assertThrows("Should not be able to submit another exclusive bulk command.", ConcurrentUpdateException.class,
                 () -> service.submit(
                         new BulkCommand.Builder("dummyExclusive", "SELECT * FROM File", "Administrator").build()));
         service.await(commandId, Duration.ofMinutes(1));
@@ -308,7 +309,7 @@ public class TestBulkProcessor {
                                                                                       .setSequentialScroll(true)
                                                                                       .setSequentialProcessing(true)
                                                                                       .build());
-        assertThrows("Should not be able to submit another exclusive bulk command.", IllegalStateException.class,
+        assertThrows("Should not be able to submit another exclusive bulk command.", ConcurrentUpdateException.class,
                 () -> service.submit(
                         new BulkCommand.Builder(SetPropertiesAction.ACTION_NAME, nxql, "user").setExclusive(true)
                                                                                               .build()));

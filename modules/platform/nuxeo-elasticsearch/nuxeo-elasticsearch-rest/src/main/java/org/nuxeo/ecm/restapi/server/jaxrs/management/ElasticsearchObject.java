@@ -42,7 +42,6 @@ import javax.ws.rs.QueryParam;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.nuxeo.ecm.core.api.ConcurrentUpdateException;
 import org.nuxeo.ecm.core.api.DocumentModel;
 import org.nuxeo.ecm.core.api.NuxeoException;
 import org.nuxeo.ecm.core.bulk.BulkService;
@@ -204,25 +203,21 @@ public class ElasticsearchObject extends AbstractResource<ResourceTypeImpl> {
         String nxql = StringUtils.defaultIfBlank(query, GET_ALL_DOCUMENTS_QUERY);
         String repository = ctx.getCoreSession().getRepositoryName();
         BulkService bulkService = Framework.getService(BulkService.class);
-        try {
-            var builder = new BulkCommand.Builder(ACTION_NAME, nxql, SYSTEM_USERNAME).repository(repository)
-                                                                                     .setExclusive(fullReindex)
-                                                                                     .param(INDEX_UPDATE_ALIAS_PARAM,
-                                                                                             true);
-            if (queryLimit <= 0 || fullReindex) {
-                builder.queryUnlimited();
-            } else {
-                builder.queryLimit(queryLimit);
-            }
-            String commandId = bulkService.submit(builder.build());
-            if (fullReindex) {
-                ElasticSearchAdmin esa = Framework.getService(ElasticSearchAdmin.class);
-                esa.initRepositoryIndexWithAliases(repository);
-                log.warn("Submitted index command: {} to index the entire {} repository.", commandId, repository);
-            }
-            return bulkService.getStatus(commandId);
-        } catch (IllegalStateException e) {
-            throw new ConcurrentUpdateException(e.getMessage(), e);
+        var builder = new BulkCommand.Builder(ACTION_NAME, nxql, SYSTEM_USERNAME).repository(repository)
+                                                                                 .setExclusive(fullReindex)
+                                                                                 .param(INDEX_UPDATE_ALIAS_PARAM,
+                                                                                         true);
+        if (queryLimit <= 0 || fullReindex) {
+            builder.queryUnlimited();
+        } else {
+            builder.queryLimit(queryLimit);
         }
+        String commandId = bulkService.submit(builder.build());
+        if (fullReindex) {
+            ElasticSearchAdmin esa = Framework.getService(ElasticSearchAdmin.class);
+            esa.initRepositoryIndexWithAliases(repository);
+            log.warn("Submitted index command: {} to index the entire {} repository.", commandId, repository);
+        }
+        return bulkService.getStatus(commandId);
     }
 }
