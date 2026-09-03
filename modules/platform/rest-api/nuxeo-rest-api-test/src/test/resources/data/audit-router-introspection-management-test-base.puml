@@ -45,6 +45,7 @@ events:
 - addedToCollection
 - removedFromCollection
 - blobDigestUpdated
+- blobDigestSkipped
 - retentionActiveChanged
 - afterMakeRecord
 - afterSetRetention

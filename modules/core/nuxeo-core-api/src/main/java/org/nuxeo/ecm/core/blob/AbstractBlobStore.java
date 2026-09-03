@@ -329,6 +329,30 @@ public abstract class AbstractBlobStore implements BlobStore {
         eventService.sendEvent(event);
     }
 
+    protected void notifyDigestSkipped(String key) {
+        notifyDigestSkipped(blobProviderId, key, null);
+    }
+
+    /**
+     * Notifies that a blob was stored with a UUIDv7 key because its size is above the digest threshold, so that a
+     * {@code blobDigestSkipped} document event can be fired once the transaction is committed.
+     *
+     * @since 2025.25
+     */
+    public static void notifyDigestSkipped(String blobProviderId, String key, BlobContext blobContext) {
+        // same dependency inversion as notifyAsyncDigest: the repository lives in nuxeo-core
+        EventService eventService = Framework.getService(EventService.class);
+        Map<String, String> data = new HashMap<>();
+        data.put("blobProviderId", blobProviderId);
+        data.put("key", key);
+        if (blobContext != null) {
+            data.put("repositoryName", blobContext.repositoryName);
+            data.put("docId", blobContext.docId);
+        }
+        Event event = new Event("digestSkipped", null, null, data);
+        eventService.sendEvent(event);
+    }
+
     /** A key may have been replaced by an async digest computation, use the new one. */
     protected String getBlobKeyReplacement(String key) {
         if (blobProviderId == null) {

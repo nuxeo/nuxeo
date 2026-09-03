@@ -110,7 +110,9 @@ public class KeyStrategyDigest implements KeyStrategy {
         if (isAboveThreshold(blobContext)) {
             // large blob: use UUIDv7 key, no write observer (no digest computation)
             String key = generateUUIDv7Key();
-            return new BlobWriteContext(blobContext, null, () -> key, this);
+            BlobWriteContext context = new BlobWriteContext(blobContext, null, () -> key, this);
+            context.setDigestSkipped(true);
+            return context;
         }
         MutableObject<String> keyHolder = new MutableObject<>();
         WriteObserver writeObserver = new WriteObserverDigest(digestAlgorithm, keyHolder::setValue);

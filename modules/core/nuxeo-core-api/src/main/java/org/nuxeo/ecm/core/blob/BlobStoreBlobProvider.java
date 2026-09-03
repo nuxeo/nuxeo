@@ -161,8 +161,13 @@ public abstract class BlobStoreBlobProvider extends AbstractBlobProvider {
 
     @Override
     public String writeBlob(BlobContext blobContext) throws IOException {
-        String key = store.writeBlob(blobContext);
+        BlobWriteContext blobWriteContext = store.getKeyStrategy().getBlobWriteContext(blobContext);
+        String key = store.writeBlob(blobWriteContext);
         fixupDigest(blobContext.blob, key);
+        if (blobWriteContext.isDigestSkipped() && key.equals(blobWriteContext.getKey())) {
+            // the generated UUIDv7 key was actually used, the blob was not deduplicated to an existing key
+            AbstractBlobStore.notifyDigestSkipped(blobProviderId, key, blobContext);
+        }
         return key;
     }
 

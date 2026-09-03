@@ -43,7 +43,16 @@ public class BlobWriteContext {
 
     protected Path file;
 
-    public BlobWriteContext(BlobContext blobContext, WriteObserver writeObserver, Supplier<String> keyComputer, KeyStrategy keyStrategy) {
+    /**
+     * Whether the digest computation was skipped because the blob is above the configured size threshold, in which case
+     * {@link #getKey} returns a freshly generated UUIDv7.
+     *
+     * @since 2025.25
+     */
+    protected boolean digestSkipped;
+
+    public BlobWriteContext(BlobContext blobContext, WriteObserver writeObserver, Supplier<String> keyComputer,
+            KeyStrategy keyStrategy) {
         this.blobContext = blobContext;
         this.writeObserver = writeObserver;
         this.keyComputer = keyComputer;
@@ -65,6 +74,20 @@ public class BlobWriteContext {
 
     public boolean useDeDuplication() {
         return keyStrategy.useDeDuplication();
+    }
+
+    /**
+     * @since 2025.25
+     */
+    public boolean isDigestSkipped() {
+        return digestSkipped;
+    }
+
+    /**
+     * @since 2025.25
+     */
+    public void setDigestSkipped(boolean digestSkipped) {
+        this.digestSkipped = digestSkipped;
     }
 
     public String getKey() {

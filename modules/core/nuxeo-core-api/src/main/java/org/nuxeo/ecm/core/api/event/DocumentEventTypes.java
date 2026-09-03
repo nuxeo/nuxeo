@@ -153,6 +153,15 @@ public final class DocumentEventTypes {
     public static final String BLOB_DIGEST_UPDATED = "blobDigestUpdated";
 
     /**
+     * A blob was stored without a content-based digest because its size exceeds the blob provider
+     * {@code digest.maxSize} threshold. The blob key is a UUIDv7 and is final, no {@link #BLOB_DIGEST_UPDATED} will
+     * follow.
+     *
+     * @since 2025.25
+     */
+    public static final String BLOB_DIGEST_SKIPPED = "blobDigestSkipped";
+
+    /**
      * The event property containing the system property updated.
      * <p>
      * Available for the event {@link #BINARYTEXT_UPDATED}.
