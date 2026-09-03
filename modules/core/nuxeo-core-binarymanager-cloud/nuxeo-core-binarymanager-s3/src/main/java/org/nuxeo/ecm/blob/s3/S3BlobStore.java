@@ -616,6 +616,7 @@ public class S3BlobStore extends AbstractBlobStore {
                 // above digest threshold: assign a UUIDv7 key directly, skip async digest to avoid
                 // downloading the blob from S3 just to hash it
                 key = ksd.generateUUIDv7Key();
+                notifyDigestSkipped(key);
             } else {
                 // async: use a random key for now; and do async computation of real digest
                 key = randomString();

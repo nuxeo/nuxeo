@@ -150,6 +150,7 @@
     <event name="afterSetLegalHold" />
     <event name="afterRemoveLegalHold" />
     <event name="blobDigestUpdated" />
+    <event name="blobDigestSkipped" />
   </extension>
 
   <extension target="org.nuxeo.ecm.platform.audit.service.NXAuditEventsService" point="backend">

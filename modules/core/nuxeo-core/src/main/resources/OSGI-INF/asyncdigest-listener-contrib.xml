@@ -5,6 +5,9 @@
     <listener class="org.nuxeo.ecm.core.blob.AsyncDigestListener">
       <topic>asyncDigest</topic>
     </listener>
+    <listener class="org.nuxeo.ecm.core.blob.DigestSkippedListener">
+      <topic>digestSkipped</topic>
+    </listener>
   </extension>
 
   <extension target="org.nuxeo.ecm.core.work.service" point="queues">

@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<component name="org.nuxeo.ecm.core.test.blobstore.digest.threshold">
+  <require>org.nuxeo.ecm.core.test.blobstore</require>
+  <extension target="org.nuxeo.ecm.core.blob.BlobManager" point="configuration">
+    <blobprovider name="test">
+      <class>org.nuxeo.ecm.core.blob.LocalBlobProvider</class>
+      <property name="digest.maxSize">10</property>
+    </blobprovider>
+  </extension>
+</component>

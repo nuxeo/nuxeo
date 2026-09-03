@@ -168,6 +168,20 @@ public final class CoreEventConstants {
      */
     public static final String BLOB_DIGEST_UPDATED_NEW_DIGEST = "newDigest";
 
+    /**
+     * Passed with blobDigestSkipped event, the UUIDv7 blob key assigned instead of a content digest.
+     *
+     * @since 2025.25
+     */
+    public static final String BLOB_DIGEST_SKIPPED_KEY = "key";
+
+    /**
+     * Passed with blobDigestSkipped event, the blob provider identifier.
+     *
+     * @since 2025.25
+     */
+    public static final String BLOB_DIGEST_SKIPPED_BLOB_PROVIDER_ID = "blobProviderId";
+
     // Constant utility class
     private CoreEventConstants() {
     }

@@ -50,6 +50,12 @@
         <extendedInfo expression="${message.properties.newDigest}" key="newDigest" />
       </extendedInfos>
     </event>
+    <event name="blobDigestSkipped">
+      <extendedInfos>
+        <extendedInfo expression="${message.properties.key}" key="key" />
+        <extendedInfo expression="${message.properties.blobProviderId}" key="blobProviderId" />
+      </extendedInfos>
+    </event>
   </extension>
 
 </component>
