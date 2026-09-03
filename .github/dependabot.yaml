@@ -56,6 +56,10 @@ updates:
       - dependency-name: "org.apache.avro:avro"
         versions: [">1.12.1"]
 
+      # NXP-33932: Unmaintained/unused third-party integrations, do not open major update PRs for them
+      - dependency-name: "com.box:box-java-sdk"
+        update-types: ["version-update:semver-major"]
+
   # GitHub Actions
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -160,6 +164,10 @@ updates:
       - dependency-name: "com.google.cloud:google-cloud-storage"
         versions: [">2.68.0"]
 
+      # NXP-33932: Unmaintained/unused third-party integrations, do not open major update PRs for them
+      - dependency-name: "com.box:box-java-sdk"
+        update-types: ["version-update:semver-major"]
+
   # GitHub Actions
   - package-ecosystem: "github-actions"
     target-branch: "2025"
@@ -239,6 +247,10 @@ updates:
       # NXP-33902: Tomcat patch update breaking compilation
       - dependency-name: "org.apache.tomcat:*"
         versions: [">11.0.24"]
+
+      # NXP-33932: Unmaintained/unused third-party integrations, do not open major update PRs for them
+      - dependency-name: "com.box:box-java-sdk"
+        update-types: ["version-update:semver-major"]
 
   # GitHub Actions
   - package-ecosystem: "github-actions"
