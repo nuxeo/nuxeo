@@ -18,6 +18,7 @@
  */
 package org.nuxeo.ecm.core.search.index;
 
+import static org.nuxeo.ecm.core.search.index.IndexingAction.IndexingComputation.DELETE_PARAM;
 import static org.nuxeo.ecm.core.search.index.IndexingBackgroundAction.IndexingBackgroundComputation.INDEXES_PARAM;
 
 import java.util.List;
@@ -37,11 +38,12 @@ public class IndexingBackgroundValidation extends AbstractBulkActionValidation {
 
     @Override
     protected List<String> getParametersToValidate() {
-        return List.of(INDEXES_PARAM);
+        return List.of(INDEXES_PARAM, DELETE_PARAM);
     }
 
     @Override
     protected void validateCommand(BulkCommand command) throws IllegalArgumentException {
+        validateBoolean(DELETE_PARAM, command);
         validateList(INDEXES_PARAM, command);
         List<String> indexes = command.getParam(INDEXES_PARAM);
         if (CollectionUtils.isEmpty(indexes)) {

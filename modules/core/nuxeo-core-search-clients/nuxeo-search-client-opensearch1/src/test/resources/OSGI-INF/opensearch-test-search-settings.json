@@ -2,6 +2,7 @@
   "max_ngram_diff": 8,
   "number_of_replicas": 0,
   "number_of_shards": 1,
+  "gc_deletes": "0s",
   "analysis": {
     "filter": {
       "truncate_filter": {

@@ -34,6 +34,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
+import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
@@ -43,6 +44,8 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.nuxeo.audit.service.AuditService;
 import org.nuxeo.ecm.core.api.DocumentModel;
 import org.nuxeo.ecm.core.api.NuxeoException;
@@ -72,6 +75,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 @WebObject(type = ManagementObject.MANAGEMENT_OBJECT_PREFIX + "search")
 @Produces(APPLICATION_JSON)
 public class SearchObject extends AbstractResource<ResourceTypeImpl> {
+
+    private static final Logger log = LogManager.getLogger(SearchObject.class);
+
     protected static final ObjectMapper MAPPER = new ObjectMapper();
 
     protected static final String DEFAULT_CHECK_SEARCH_NXQL = "SELECT * FROM Document WHERE ecm:mixinType != 'HiddenInNavigation' AND ecm:isProxy = 0 AND ecm:isVersion = 0 AND ecm:isTrashed = 0";
@@ -145,6 +151,35 @@ public class SearchObject extends AbstractResource<ResourceTypeImpl> {
             return bulkService.getStatus(commandId);
         } catch (RuntimeServiceException e) {
             // unable to drop the index, security reason or alias
+            throw new NuxeoException(e.getMessage(), SC_BAD_REQUEST);
+        }
+    }
+
+    /**
+     * Deletes from the search indexes the documents matching the NXQL query, without touching the repository.
+     * <p>
+     * This is a recovery tool to unlock a document that is stuck out of the index because a stale or higher index
+     * revision rejects new upserts. It deliberately creates a discrepancy between the repository and the search indexes
+     * until a reindex is run.
+     *
+     * @since 2025.25
+     */
+    @DELETE
+    @Path("index")
+    public BulkStatus doDeleteFromIndex(@QueryParam("query") String query,
+            @QueryParam("queryLimit") @DefaultValue("-1") Long queryLimit, @QueryParam("index") List<String> indexes) {
+        if (isBlank(query)) {
+            throw new NuxeoException("A NXQL query is required to delete from index", SC_BAD_REQUEST);
+        }
+        String repository = ctx.getCoreSession().getRepositoryName();
+        log.warn("Management delete from index (creates search discrepancy until reindex): query={}, repository={}",
+                query, repository);
+        var searchIndexingService = Framework.getService(SearchIndexingService.class);
+        BulkService bulkService = Framework.getService(BulkService.class);
+        try {
+            String commandId = searchIndexingService.deleteFromIndex(repository, query, queryLimit, indexes);
+            return bulkService.getStatus(commandId);
+        } catch (RuntimeServiceException e) {
             throw new NuxeoException(e.getMessage(), SC_BAD_REQUEST);
         }
     }

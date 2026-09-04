@@ -176,6 +176,45 @@ public class TestSearchObject extends ManagementBaseTest {
     }
 
     @Test
+    public void shouldDeleteFromIndexByNXQLQuery() {
+        assumeTrue("Only for implementation that can init index", coreSearchFeature.dropAndInitIndex());
+
+        long initialDocCount = coreSession.query(GET_ALL_DOCUMENTS_QUERY).totalSize();
+        // Create and index documents (folder + 2 files)
+        createDocuments();
+        httpClient.buildPostRequest("/management/search/reindex")
+                  .executeAndConsume(new JsonNodeHandler(), node -> verifyIndexingResponse(node, 3 + initialDocCount));
+
+        String query = "SELECT * FROM Document WHERE dc:title LIKE 'Title of my-file%'";
+        // The 2 files are indexed
+        assertEquals(2, countIndexed(query));
+
+        // Delete the 2 files from the index, leaving them in the repository
+        httpClient.buildDeleteRequest("/management/search/index")
+                  .addQueryParameter("query", query)
+                  .executeAndConsume(new JsonNodeHandler(), node -> verifyIndexingResponse(node, 1 + initialDocCount));
+        assertEquals(0, countIndexed(query));
+
+        // Reindexing the same query restores them
+        httpClient.buildPostRequest("/management/search/reindex")
+                  .addQueryParameter("query", query)
+                  .executeAndConsume(new JsonNodeHandler(), node -> verifyIndexingResponse(node, 3 + initialDocCount));
+        assertEquals(2, countIndexed(query));
+    }
+
+    protected long countIndexed(String nxql) {
+        forceRefresh();
+        return searchService.search(SearchQuery.builder(nxql, coreSession).build()).getHitsCount();
+    }
+
+    @Test
+    public void shouldFailDeleteFromIndexWithoutQuery() {
+        httpClient.buildDeleteRequest("/management/search/index")
+                  .executeAndConsume(new HttpStatusCodeHandler(),
+                          status -> assertEquals(SC_BAD_REQUEST, status.intValue()));
+    }
+
+    @Test
     public void testCheckSearch() {
         httpClient.buildGetRequest("/management/search/checkSearch")
                   .executeAndConsume(new JsonNodeHandler(), jsonNode -> {

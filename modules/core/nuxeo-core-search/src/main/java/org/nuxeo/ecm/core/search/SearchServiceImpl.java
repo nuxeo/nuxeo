@@ -19,6 +19,7 @@
 package org.nuxeo.ecm.core.search;
 
 import static java.util.Objects.requireNonNull;
+import static org.nuxeo.ecm.core.search.index.IndexingAction.IndexingComputation.DELETE_PARAM;
 import static org.nuxeo.ecm.core.search.index.IndexingBackgroundAction.IndexingBackgroundComputation.INDEXES_PARAM;
 import static org.nuxeo.runtime.api.login.LoginComponent.SYSTEM_USERNAME;
 
@@ -394,6 +395,29 @@ public class SearchServiceImpl implements SearchService, SearchIndexingService {
         String commandId = bulkService.submit(builder.build());
         log.warn("Reindexing documents on repository: {} using: {}{}, with bulk command: {} on indexes: {}", repository,
                 nxql, queryLimit > 0 ? " limit: " + queryLimit : "", commandId,
+                CollectionUtils.isEmpty(indexNames) ? "all" : indexNames);
+        return commandId;
+    }
+
+    @Override
+    public String deleteFromIndex(String repository, String nxql, long queryLimit, List<String> indexNames) {
+        log.debug("Deleting from index on repository: {} with nxql: {}, limit: {}, indexes: {}", repository, nxql,
+                queryLimit, indexNames);
+        BulkService bulkService = Framework.getService(BulkService.class);
+        var builder = new BulkCommand.Builder(IndexingBackgroundAction.ACTION_NAME, nxql, SYSTEM_USERNAME).repository(
+                repository).param(DELETE_PARAM, true);
+        if (queryLimit > 0) {
+            builder.queryLimit(queryLimit);
+        }
+        if (CollectionUtils.isNotEmpty(indexNames)) {
+            checkAllIndexInRepo(repository, indexNames);
+            builder.param(INDEXES_PARAM, (Serializable) indexNames);
+        }
+        String commandId = bulkService.submit(builder.build());
+        log.warn(
+                "Deleting from index on repository: {} using: {}{}, with bulk command: {} on indexes: {}, "
+                        + "this creates a search discrepancy until a reindex is run",
+                repository, nxql, queryLimit > 0 ? " limit: " + queryLimit : "", commandId,
                 CollectionUtils.isEmpty(indexNames) ? "all" : indexNames);
         return commandId;
     }

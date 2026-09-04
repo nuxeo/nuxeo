@@ -90,6 +90,25 @@ public interface SearchIndexingService {
     String reindexDocuments(String repository, String nxql, long queryLimit, List<String> indexNames);
 
     /**
+     * Deletes from the search indexes the documents matching the specified NXQL query, without touching the repository.
+     * <p>
+     * This deliberately creates a discrepancy between the repository and the search indexes until a reindex is run. It
+     * is a recovery tool to unlock a document that is stuck out of the index because a stale or higher index revision
+     * ({@code _version}) rejects new upserts. Removing the index entry (with {@code gc_deletes=0s} in the index
+     * settings) leaves no surviving version, so a subsequent reindex can re-establish the document.
+     *
+     * @param repository the repository name
+     * @param nxql the NXQL query to select documents
+     * @param queryLimit maximum number of documents to delete, or -1 for no limit
+     * @param indexNames search indexes to delete from, all search indexes must point to the same repository
+     * @return the bulk command id for the delete operation
+     * @since 2025.25
+     */
+    default String deleteFromIndex(String repository, String nxql, long queryLimit, List<String> indexNames) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
      * Refreshes a search index to make newly indexed documents immediately searchable.
      *
      * @param index the search index to refresh

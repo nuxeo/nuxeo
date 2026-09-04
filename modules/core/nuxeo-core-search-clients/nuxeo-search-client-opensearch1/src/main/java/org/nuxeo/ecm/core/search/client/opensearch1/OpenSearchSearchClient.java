@@ -21,6 +21,7 @@ package org.nuxeo.ecm.core.search.client.opensearch1;
 import static jakarta.servlet.http.HttpServletResponse.SC_CONFLICT;
 import static org.apache.commons.lang3.StringUtils.isEmpty;
 import static org.nuxeo.ecm.core.search.client.opensearch1.OpenSearchQueryTransformer.getKeepAlive;
+import static org.nuxeo.lib.stream.computation.log.ComputationRunner.NUXEO_METRICS_REGISTRY_NAME;
 
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -59,6 +60,10 @@ import org.opensearch.index.query.QueryBuilders;
 import org.opensearch.search.SearchHit;
 import org.opensearch.search.builder.SearchSourceBuilder;
 
+import io.dropwizard.metrics5.Counter;
+import io.dropwizard.metrics5.MetricName;
+import io.dropwizard.metrics5.SharedMetricRegistries;
+
 /**
  * @since 2025.0
  */
@@ -75,6 +80,16 @@ public class OpenSearchSearchClient extends AbstractSearchClient {
     protected final Map<String, String> indexes;
 
     protected final OpenSearchQueryTransformer queryTransformer;
+
+    /**
+     * Counts index operations rejected by {@code external_gte} versioning as strictly-older revisions. A non-zero and
+     * growing count during an explicit reindex signals that documents are stuck out of the index behind a higher stored
+     * {@code _version} (e.g. after restoring the repository from a backup while keeping the index).
+     *
+     * @since 2025.25
+     */
+    protected final Counter versionConflictCounter = SharedMetricRegistries.getOrCreate(
+            NUXEO_METRICS_REGISTRY_NAME).counter(MetricName.build("nuxeo.search.indexing.versionConflict"));
 
     public OpenSearchSearchClient(OpenSearchSearchClientDescriptor descriptor,
             Map<String, OpenSearchHintQueryBuilder> hints) {
@@ -165,6 +180,7 @@ public class OpenSearchSearchClient extends AbstractSearchClient {
                         if (item.status().getStatus() == SC_CONFLICT) {
                             // external_gte rejected a strictly-older revision: expected stale no-op, not a failure.
                             // The failure message carries both the current and provided versions.
+                            versionConflictCounter.inc();
                             log.warn("Stale indexing no-op (version conflict) for doc: {} on index: {}, reason: {}",
                                     item.getId(), indexName, item.getFailureMessage());
                         } else {

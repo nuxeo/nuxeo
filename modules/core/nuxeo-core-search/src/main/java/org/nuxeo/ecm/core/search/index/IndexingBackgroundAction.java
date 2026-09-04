@@ -61,8 +61,8 @@ public class IndexingBackgroundAction implements StreamProcessorTopology {
 
         @Override
         public void startBucket(String bucketKey) {
-            delete = false;
             BulkCommand command = getCurrentCommand();
+            delete = Boolean.parseBoolean(Objects.toString(command.getParam(DELETE_PARAM)));
             if (command.getParam(INDEXES_PARAM) instanceof List<?> objects) {
                 filterIndexes = objects.stream()
                                        .filter(Objects::nonNull)
