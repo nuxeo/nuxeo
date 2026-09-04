@@ -53,18 +53,3 @@ Testing the tomcat server
 
 Start the Nuxeo server, then use the same information as above, except for the
 URL: http://localhost:8080/nuxeo/site/dav/default-domain/workspaces
-
-More tests
-----------
-
-Assuming that you have mounted the the DAV folder on your OS, you can run several
-more test / benchmarks suites from the benchmarks/ directory:
-
-- the benchmarks/test.py test suite (edit the script to reflect your mount
-  point)
-
-- the postmark suite:
-  1. compile it (gcc postmark*.c),
-  2. run a.out,
-  3. set the location to your mount point, for ex: set location /Volumes/workspaces
-  4. run
