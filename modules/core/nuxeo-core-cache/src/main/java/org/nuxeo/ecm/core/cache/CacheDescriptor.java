@@ -19,10 +19,14 @@
 package org.nuxeo.ecm.core.cache;
 
 import static org.apache.commons.lang3.ObjectUtils.getIfNull;
+import static org.apache.commons.lang3.StringUtils.isBlank;
 
+import java.time.Duration;
+import java.time.format.DateTimeParseException;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.nuxeo.common.utils.DurationUtils;
 import org.nuxeo.common.xmap.annotation.XNode;
 import org.nuxeo.common.xmap.annotation.XNodeMap;
 import org.nuxeo.common.xmap.annotation.XObject;
@@ -70,8 +74,7 @@ public class CacheDescriptor implements Descriptor {
     @XNode("@class")
     protected Class<? extends CacheManagement> klass;
 
-    @XNode("ttl")
-    private Long ttl;
+    private Duration ttl;
 
     @XNodeMap(value = "option", key = "@name", type = HashMap.class, componentType = String.class)
     public Map<String, String> options = new HashMap<>();
@@ -86,12 +89,65 @@ public class CacheDescriptor implements Descriptor {
         return copy;
     }
 
+    /**
+     * @deprecated since 2025.25, use {@link #getTTLAsDuration()} instead
+     */
+    @Deprecated(since = "2025.25", forRemoval = true)
     public long getTTL() {
-        return getIfNull(ttl, DEFAULT_TTL);
+        return getIfNull(ttl, Duration.ofMinutes(DEFAULT_TTL)).toMinutes();
     }
 
+    /**
+     * @deprecated since 2025.25, use {@link #setTTL(Duration)} instead
+     */
+    @Deprecated(since = "2025.25", forRemoval = true)
     public void setTTL(Long value) {
+        ttl = value == null ? null : Duration.ofMinutes(value);
+    }
+
+    /**
+     * Returns the TTL of this cache.
+     *
+     * @since 2025.25
+     */
+    public Duration getTTLAsDuration() {
+        return getIfNull(ttl, Duration.ofMinutes(DEFAULT_TTL));
+    }
+
+    /**
+     * Sets the TTL of this cache.
+     *
+     * @since 2025.25
+     */
+    public void setTTL(Duration value) {
         ttl = value;
+    }
+
+    /**
+     * Sets the TTL of this cache from the {@code ttl} XML element, accepting either a {@link Duration} format (see
+     * {@link DurationUtils#parse(String)}) or, for backward compatibility, a plain number of minutes.
+     * <p>
+     * Both behaviors are handled by this single setter only because some {@code ttl} XML contributions still use the
+     * legacy plain-number-of-minutes format. XMap can already deserialize a {@link Duration} field directly (see
+     * {@code XValueFactory.DURATION}), so once every contribution is migrated to the {@link Duration} format, this
+     * setter can be removed in favor of annotating the {@code ttl} field directly with {@code @XNode("ttl")}.
+     *
+     * @deprecated since 2025.25, to be removed once every {@code ttl} XML contribution uses the {@link Duration}
+     *             format, in favor of a {@code @XNode("ttl")}-annotated {@link Duration} field
+     */
+    @Deprecated(since = "2025.25", forRemoval = true)
+    @XNode("ttl")
+    protected void setTTL(String value) {
+        if (isBlank(value)) {
+            ttl = null;
+            return;
+        }
+        try {
+            ttl = DurationUtils.parse(value);
+        } catch (DateTimeParseException e) {
+            // backward compatibility: a plain number is interpreted as a number of minutes
+            ttl = Duration.ofMinutes(Long.parseLong(value));
+        }
     }
 
     @Override

@@ -43,6 +43,11 @@ public class CacheFeature implements RunnerFeature {
 
     public static final String MAXSIZE_TEST_CACHE_NAME = "maxsize-test-cache";
 
+    /**
+     * @since 2025.25
+     */
+    public static final String SHORT_TTL_TEST_CACHE_NAME = "short-ttl-test-cache";
+
     public static final String KEY = "key1";
 
     public static final String VAL = "val1";
@@ -51,6 +56,7 @@ public class CacheFeature implements RunnerFeature {
     public void configure(final FeaturesRunner runner, Binder binder) {
         bindCache(binder, DEFAULT_TEST_CACHE_NAME);
         bindCache(binder, MAXSIZE_TEST_CACHE_NAME);
+        bindCache(binder, SHORT_TTL_TEST_CACHE_NAME);
     }
 
     protected void bindCache(Binder binder, final String name) {
@@ -69,6 +75,7 @@ public class CacheFeature implements RunnerFeature {
     public void afterTeardown(FeaturesRunner runner, FrameworkMethod method, Object test) {
         clearCache(DEFAULT_TEST_CACHE_NAME);
         clearCache(MAXSIZE_TEST_CACHE_NAME);
+        clearCache(SHORT_TTL_TEST_CACHE_NAME);
     }
 
     protected void clearCache(String name) {

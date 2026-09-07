@@ -6,7 +6,7 @@
     <cache name="googleDrive">
       <option name="maxSize">1000</option>
       <option name="concurrencyLevel">10</option>
-      <ttl>60</ttl>
+      <ttl>1h</ttl>
     </cache>
 
   </extension>

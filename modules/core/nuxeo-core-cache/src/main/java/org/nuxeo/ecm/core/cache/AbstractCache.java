@@ -27,11 +27,16 @@ public abstract class AbstractCache implements CacheManagement {
 
     protected final String name;
 
+    /**
+     * @deprecated since 2025.25, without replacement; this field truncates the TTL to whole minutes (a sub-minute TTL
+     *             is rounded down to {@code 0}), use {@link CacheDescriptor#getTTLAsDuration()} instead
+     */
+    @Deprecated(since = "2025.25", forRemoval = true)
     public final long ttl;
 
     protected AbstractCache(CacheDescriptor desc) {
         name = desc.name;
-        ttl = desc.getTTL();
+        ttl = desc.getTTLAsDuration().toMinutes();
     }
 
     @Override

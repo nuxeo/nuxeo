@@ -17,7 +17,7 @@
     <documentation>
       Extension Point to define a new cache .
       <cache name="newCache" class="org.nuxeo.ecm.core.cache.InMemoryCacheImpl">
-        <ttl>20</ttl>
+        <ttl>20m</ttl>
         <option name="maxSize">10</option>
         <option name="concurrencyLevel">10</option>
       </cache>
@@ -27,8 +27,8 @@
       <p />
       The max size set the max number of elements contained in the cache
       <p />
-      The Time To Live define in minutes the time before the cache will be
-      destroyed
+      The Time To Live accepts a Duration format (e.g. 20m, 2h, PT30S) or, for backward
+      compatibility, a plain number interpreted as a number of minutes
       <p />
       The concurrency level, number of thread that can access at the same time
       the cache

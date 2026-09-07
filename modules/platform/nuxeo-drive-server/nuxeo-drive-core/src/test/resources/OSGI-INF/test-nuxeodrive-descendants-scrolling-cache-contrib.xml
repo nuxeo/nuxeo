@@ -4,7 +4,7 @@
   <extension target="org.nuxeo.ecm.core.cache.CacheService" point="caches">
 
     <cache name="driveDescendantsScroll">
-      <ttl>1</ttl>
+      <ttl>1m</ttl>
       <option name="maxSize">100</option>
       <option name="concurrencyLevel">4</option>
     </cache>

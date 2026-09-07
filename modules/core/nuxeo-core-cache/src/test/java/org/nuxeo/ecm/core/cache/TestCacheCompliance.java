@@ -18,6 +18,7 @@
  */
 package org.nuxeo.ecm.core.cache;
 
+import static org.awaitility.Awaitility.await;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -26,6 +27,7 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.io.Serializable;
+import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -34,7 +36,6 @@ import java.util.stream.Stream;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 
-import org.junit.Ignore;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.nuxeo.runtime.metrics.MetricsService;
@@ -51,6 +52,13 @@ public class TestCacheCompliance {
     @Inject
     @Named(CacheFeature.DEFAULT_TEST_CACHE_NAME)
     protected Cache defaultCache;
+
+    /**
+     * @since 2025.25
+     */
+    @Inject
+    @Named(CacheFeature.SHORT_TTL_TEST_CACHE_NAME)
+    protected Cache shortTtlCache;
 
     @Test
     public void getValue() {
@@ -116,12 +124,13 @@ public class TestCacheCompliance {
     }
 
     @Test
-    @Ignore
-    public void ttlExpire() throws InterruptedException {
-        // Default config test set the TTL to 1mn, so wait 1mn and 1s
-        Thread.sleep(61000);
-        String expiredVal = (String) defaultCache.get(CacheFeature.KEY);
-        assertNull(expiredVal);
+    public void ttlExpire() {
+        // short-ttl-test-cache is configured with a 200ms TTL, keeping this test fast enough to run in CI
+        shortTtlCache.put(CacheFeature.KEY, CacheFeature.VAL);
+        assertEquals(CacheFeature.VAL, shortTtlCache.get(CacheFeature.KEY));
+        await().atMost(Duration.ofSeconds(2))
+               .pollInterval(Duration.ofMillis(50))
+               .untilAsserted(() -> assertNull(shortTtlCache.get(CacheFeature.KEY)));
     }
 
     @Test

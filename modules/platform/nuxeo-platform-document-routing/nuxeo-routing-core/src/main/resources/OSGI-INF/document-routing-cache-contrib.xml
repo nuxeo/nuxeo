@@ -4,7 +4,7 @@
   <extension target="org.nuxeo.ecm.core.cache.CacheService" point="caches">
 
     <cache name="workflowModels">
-      <ttl>10</ttl><!-- minutes -->
+      <ttl>10m</ttl>
       <option name="maxSize">100</option>
     </cache>
 

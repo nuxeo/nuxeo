@@ -4,7 +4,7 @@
   <extension target="org.nuxeo.ecm.core.cache.CacheService" point="caches">
 
     <cache name="multi-tenant-default-cache">
-      <ttl>60</ttl><!-- minutes -->
+      <ttl>1h</ttl>
       <option name="maxSize">1000</option>
     </cache>
 

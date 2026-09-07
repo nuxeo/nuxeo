@@ -4,15 +4,19 @@
   <extension target="org.nuxeo.ecm.core.cache.CacheService" point="caches">
 
     <cache name="default-test-cache" class="org.nuxeo.ecm.core.cache.InMemoryCacheImpl">
-      <ttl>1</ttl><!-- minutes -->
+      <ttl>1m</ttl>
       <option name="maxSize">3</option>
     </cache>
 
     <cache name="maxsize-test-cache" class="org.nuxeo.ecm.core.cache.InMemoryCacheImpl">
-      <ttl>1</ttl><!-- minutes -->
+      <ttl>1m</ttl>
       <option name="maxSize">0</option>
     </cache>
 
+    <cache name="short-ttl-test-cache" class="org.nuxeo.ecm.core.cache.InMemoryCacheImpl">
+      <ttl>200ms</ttl>
+      <option name="maxSize">3</option>
+    </cache>
 
   </extension>
 

@@ -4,19 +4,19 @@
   <extension target="org.nuxeo.ecm.core.cache.CacheService" point="caches">
 
     <cache name="default-cache">
-      <ttl>5</ttl>
+      <ttl>5m</ttl>
       <option name="maxSize">100</option>
     </cache>
 
     <cache name="entry-cache">
       <maxSize>100</maxSize>
-      <ttl>1</ttl><!-- minutes -->
+      <ttl>1m</ttl>
       <concurrencyLevel>1</concurrencyLevel>
     </cache>
 
     <cache name="entry-cache-without-references">
       <maxSize>100</maxSize>
-      <ttl>1</ttl><!-- minutes -->
+      <ttl>1m</ttl>
       <concurrencyLevel>1</concurrencyLevel>
     </cache>
 
