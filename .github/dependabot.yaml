@@ -59,6 +59,8 @@ updates:
       # NXP-33932: Unmaintained/unused third-party integrations, do not open major update PRs for them
       - dependency-name: "com.box:box-java-sdk"
         update-types: ["version-update:semver-major"]
+      - dependency-name: "org.checkerframework:checker-qual"
+        update-types: ["version-update:semver-major"]
 
   # GitHub Actions
   - package-ecosystem: "github-actions"
@@ -167,6 +169,8 @@ updates:
       # NXP-33932: Unmaintained/unused third-party integrations, do not open major update PRs for them
       - dependency-name: "com.box:box-java-sdk"
         update-types: ["version-update:semver-major"]
+      - dependency-name: "org.checkerframework:checker-qual"
+        update-types: ["version-update:semver-major"]
 
   # GitHub Actions
   - package-ecosystem: "github-actions"
@@ -250,6 +254,8 @@ updates:
 
       # NXP-33932: Unmaintained/unused third-party integrations, do not open major update PRs for them
       - dependency-name: "com.box:box-java-sdk"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "org.checkerframework:checker-qual"
         update-types: ["version-update:semver-major"]
 
   # GitHub Actions
