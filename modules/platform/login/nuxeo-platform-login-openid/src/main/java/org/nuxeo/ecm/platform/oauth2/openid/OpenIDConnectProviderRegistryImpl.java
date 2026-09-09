@@ -86,7 +86,11 @@ public class OpenIDConnectProviderRegistryImpl extends DefaultComponent implemen
         for (OpenIDConnectProviderDescriptor provider : providers) {
             // former registry discarded disabled providers
             if (provider.isEnabled()) {
-                registerOpenIdProvider(provider);
+                try {
+                    registerOpenIdProvider(provider);
+                } catch (IllegalArgumentException e) {
+                    log.error("Failed to register OpenId provider: {}", provider.getName(), e);
+                }
             }
         }
     }

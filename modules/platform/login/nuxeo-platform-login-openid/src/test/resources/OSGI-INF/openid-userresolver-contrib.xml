@@ -7,12 +7,14 @@
   <extension target="org.nuxeo.ecm.platform.oauth2.openid.OpenIDConnectProviderRegistry" point="providers">
     <provider>
       <name>provider1</name>
+      <authorizationServerURL>https://test.openid.provider/authorization</authorizationServerURL>
       <clientId>clientID</clientId>
       <clientSecret>superSecret</clientSecret>
     </provider>
 
     <provider>
       <name>provider2</name>
+      <authorizationServerURL>https://test.openid.provider/authorization</authorizationServerURL>
       <userResolverClass>org.nuxeo.ecm.platform.oauth2.openid.auth.StoredUserInfoResolver</userResolverClass>
       <clientId>clientID</clientId>
       <clientSecret>superSecret</clientSecret>

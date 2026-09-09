@@ -21,6 +21,7 @@ package org.nuxeo.ecm.platform.oauth2.openid;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 
 import jakarta.inject.Inject;
 
@@ -57,6 +58,19 @@ public class TestOpenIDProviders {
         provider = registry.getProvider("MY_NAME");
         assertNotNull(provider);
         assertEquals("MY_AUTHENTICATION_METHOD", provider.authenticationMethod);
+    }
+
+    /**
+     * An invalid provider contribution (missing authorizationServerURL) must not prevent other providers from the same
+     * contribution from registering.
+     *
+     * @since 2025.25
+     */
+    @Test
+    @Deploy("org.nuxeo.ecm.platform.login.openid.test:OSGI-INF/openid-invalid-provider-contrib.xml")
+    public void invalidProviderDoesNotPreventOthersFromRegistering() {
+        assertNotNull(registry.getProvider("TestingValidOpenIDConnect"));
+        assertNull(registry.getProvider("TestingInvalidOpenIDConnect"));
     }
 
 }

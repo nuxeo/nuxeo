@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+
+<component name="org.nuxeo.ecm.platform.oauth2.openid.invalid.test" version="1.0">
+
+  <requires>org.nuxeo.ecm.platform.oauth2.openid.OpenIDConnectProviderRegistry
+  </requires>
+
+  <extension target="org.nuxeo.ecm.platform.oauth2.openid.OpenIDConnectProviderRegistry" point="providers">
+    <provider>
+      <name>TestingValidOpenIDConnect</name>
+      <authorizationServerURL>https://test.openid.provider/authorization</authorizationServerURL>
+      <clientId>clientID</clientId>
+      <clientSecret>superSecret</clientSecret>
+    </provider>
+
+    <!-- no authorizationServerURL: must not prevent the sibling provider above from registering -->
+    <provider>
+      <name>TestingInvalidOpenIDConnect</name>
+      <clientId>clientID</clientId>
+      <clientSecret>superSecret</clientSecret>
+    </provider>
+  </extension>
+
+</component>

@@ -71,7 +71,8 @@ public class NuxeoOAuth2ServiceProviderWriter extends ExtensibleEntityJsonWriter
 
         jg.writeBooleanField("isAvailable", provider.isProviderAvailable());
         String authorizationURL = null;
-        if (provider.getClientId() != null) {
+        // the flow built by getAuthorizationUrl rejects a null authorization server URL - NXP-33886
+        if (provider.getClientId() != null && provider.getAuthorizationServerURL() != null) {
             try {
                 authorizationURL = provider.getAuthorizationUrl(ctx.getBaseUrl());
             } catch (IllegalArgumentException e) {

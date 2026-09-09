@@ -30,6 +30,8 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.StreamSupport;
 
 import jakarta.inject.Inject;
 
@@ -37,11 +39,15 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.nuxeo.directory.test.DirectoryFeature;
+import org.nuxeo.ecm.core.api.DocumentModel;
 import org.nuxeo.ecm.core.test.CoreFeature;
 import org.nuxeo.ecm.core.test.annotations.Granularity;
 import org.nuxeo.ecm.core.test.annotations.RepositoryConfig;
+import org.nuxeo.ecm.directory.Session;
+import org.nuxeo.ecm.directory.api.DirectoryService;
 import org.nuxeo.ecm.platform.oauth2.clients.OAuth2ClientService;
 import org.nuxeo.ecm.platform.oauth2.enums.NuxeoOAuth2TokenType;
+import org.nuxeo.ecm.platform.oauth2.providers.OAuth2ServiceProviderRegistryImpl;
 import org.nuxeo.http.test.HttpClientTestRule;
 import org.nuxeo.http.test.handler.HttpStatusCodeHandler;
 import org.nuxeo.http.test.handler.JsonNodeHandler;
@@ -50,6 +56,7 @@ import org.nuxeo.runtime.test.runner.Deploy;
 import org.nuxeo.runtime.test.runner.Features;
 import org.nuxeo.runtime.test.runner.FeaturesRunner;
 import org.nuxeo.runtime.test.runner.ServletContainerFeature;
+import org.nuxeo.runtime.transaction.TransactionHelper;
 import org.skyscreamer.jsonassert.JSONAssert;
 import org.skyscreamer.jsonassert.JSONCompareMode;
 
@@ -157,6 +164,9 @@ public class OAuth2ObjectTest {
     @Inject
     protected ServletContainerFeature servletContainerFeature;
 
+    @Inject
+    protected DirectoryService directoryService;
+
     @Rule
     public final HttpClientTestRule httpClient = HttpClientTestRule.defaultJsonClient(
             () -> restServerFeature.getRestApiUrl());
@@ -232,6 +242,30 @@ public class OAuth2ObjectTest {
     }
 
     @Test
+    public void iCantCreateProviderWithNullServiceName() {
+        String data = """
+                {
+                  "entity-type": "nuxeoOAuth2ServiceProvider",
+                  "authorizationServerURL": "https://test.oauth2.provider/authorization",
+                  "clientId": "clientId",
+                  "clientSecret": "123secret321",
+                  "description": "My Service",
+                  "isEnabled": true,
+                  "scopes": [
+                    "https://test.oauth2.provider/scopes/scope0",
+                    "https://test.oauth2.provider/scopes/scope1"
+                  ],
+                  "tokenServerURL": "https://test.oauth2.provider/token"
+                }""";
+        httpClient.buildPostRequest(PROVIDER_PATH)
+                  .entity(data)
+                  .executeAndConsume(new JsonNodeHandler(SC_BAD_REQUEST),
+                          node -> assertEquals(
+                                  "java.lang.IllegalArgumentException: The provider's service name cannot be blank!",
+                                  node.get("message").textValue()));
+    }
+
+    @Test
     public void iCantCreateProviderWithBlankServiceName() {
         String data = """
                 {
@@ -254,6 +288,53 @@ public class OAuth2ObjectTest {
                           node -> assertEquals(
                                   "java.lang.IllegalArgumentException: The provider's service name cannot be blank!",
                                   node.get("message").textValue()));
+    }
+
+    @Test
+    public void iCantCreateProviderWithNullAuthorizationServerURL() {
+        String data = """
+                {
+                  "entity-type": "nuxeoOAuth2ServiceProvider",
+                  "clientId": "clientId",
+                  "clientSecret": "123secret321",
+                  "description": "My Service",
+                  "isEnabled": true,
+                  "scopes": [
+                    "https://test.oauth2.provider/scopes/scope0",
+                    "https://test.oauth2.provider/scopes/scope1"
+                  ],
+                  "serviceName": "myservice",
+                  "tokenServerURL": "https://test.oauth2.provider/token"
+                }""";
+        httpClient.buildPostRequest(PROVIDER_PATH)
+                  .entity(data)
+                  .executeAndConsume(new JsonNodeHandler(SC_BAD_REQUEST), node -> assertEquals(
+                          "java.lang.IllegalArgumentException: The provider's authorization server URL cannot be blank!",
+                          node.get("message").textValue()));
+    }
+
+    @Test
+    public void iCantCreateProviderWithBlankAuthorizationServerURL() {
+        String data = """
+                {
+                  "entity-type": "nuxeoOAuth2ServiceProvider",
+                  "authorizationServerURL": "   ",
+                  "clientId": "clientId",
+                  "clientSecret": "123secret321",
+                  "description": "My Service",
+                  "isEnabled": true,
+                  "scopes": [
+                    "https://test.oauth2.provider/scopes/scope0",
+                    "https://test.oauth2.provider/scopes/scope1"
+                  ],
+                  "serviceName": "myservice",
+                  "tokenServerURL": "https://test.oauth2.provider/token"
+                }""";
+        httpClient.buildPostRequest(PROVIDER_PATH)
+                  .entity(data)
+                  .executeAndConsume(new JsonNodeHandler(SC_BAD_REQUEST), node -> assertEquals(
+                          "java.lang.IllegalArgumentException: The provider's authorization server URL cannot be blank!",
+                          node.get("message").textValue()));
     }
 
     @Test
@@ -316,6 +397,131 @@ public class OAuth2ObjectTest {
                   .entity(data)
                   .executeAndConsume(new HttpStatusCodeHandler(),
                           status -> assertEquals(SC_NOT_FOUND, status.intValue()));
+    }
+
+    @Test
+    public void iCantUpdateProviderWithNullServiceName() {
+        String data = """
+                {
+                  "entity-type": "nuxeoOAuth2ServiceProvider",
+                  "authorizationServerURL": "https://test.oauth2.provider/authorization",
+                  "clientId": "myId",
+                  "clientSecret": "123secret321",
+                  "description": "Test OAuth2 Provider 2",
+                  "isEnabled": true,
+                  "scopes": [
+                    "https://test.oauth2.provider/scopes/scope0",
+                    "https://test.oauth2.provider/scopes/scope1"
+                  ],
+                  "tokenServerURL": "https://test.oauth2.provider/token"
+                }""";
+        httpClient.buildPutRequest(getProviderPath(TEST_OAUTH2_PROVIDER_2))
+                  .entity(data)
+                  .executeAndConsume(new JsonNodeHandler(SC_BAD_REQUEST),
+                          node -> assertEquals(
+                                  "java.lang.IllegalArgumentException: The provider's service name cannot be blank!",
+                                  node.get("message").textValue()));
+    }
+
+    @Test
+    public void iCantUpdateProviderWithBlankServiceName() {
+        String data = """
+                {
+                  "entity-type": "nuxeoOAuth2ServiceProvider",
+                  "authorizationServerURL": "https://test.oauth2.provider/authorization",
+                  "clientId": "myId",
+                  "clientSecret": "123secret321",
+                  "description": "Test OAuth2 Provider 2",
+                  "isEnabled": true,
+                  "scopes": [
+                    "https://test.oauth2.provider/scopes/scope0",
+                    "https://test.oauth2.provider/scopes/scope1"
+                  ],
+                  "serviceName": " ",
+                  "tokenServerURL": "https://test.oauth2.provider/token"
+                }""";
+        httpClient.buildPutRequest(getProviderPath(TEST_OAUTH2_PROVIDER_2))
+                  .entity(data)
+                  .executeAndConsume(new JsonNodeHandler(SC_BAD_REQUEST),
+                          node -> assertEquals(
+                                  "java.lang.IllegalArgumentException: The provider's service name cannot be blank!",
+                                  node.get("message").textValue()));
+    }
+
+    @Test
+    public void iCantUpdateProviderWithNullAuthorizationServerURL() {
+        String data = """
+                {
+                  "entity-type": "nuxeoOAuth2ServiceProvider",
+                  "clientId": "myId",
+                  "clientSecret": "123secret321",
+                  "description": "Test OAuth2 Provider 2",
+                  "isEnabled": true,
+                  "scopes": [
+                    "https://test.oauth2.provider/scopes/scope0",
+                    "https://test.oauth2.provider/scopes/scope1"
+                  ],
+                  "serviceName": "test-oauth2-provider-2",
+                  "tokenServerURL": "https://test.oauth2.provider/token"
+                }""";
+        httpClient.buildPutRequest(getProviderPath(TEST_OAUTH2_PROVIDER_2))
+                  .entity(data)
+                  .executeAndConsume(new JsonNodeHandler(SC_BAD_REQUEST), node -> assertEquals(
+                          "java.lang.IllegalArgumentException: The provider's authorization server URL cannot be blank!",
+                          node.get("message").textValue()));
+    }
+
+    @Test
+    public void iCantUpdateProviderWithBlankAuthorizationServerURL() {
+        String data = """
+                {
+                  "entity-type": "nuxeoOAuth2ServiceProvider",
+                  "authorizationServerURL": "   ",
+                  "clientId": "myId",
+                  "clientSecret": "123secret321",
+                  "description": "Test OAuth2 Provider 2",
+                  "isEnabled": true,
+                  "scopes": [
+                    "https://test.oauth2.provider/scopes/scope0",
+                    "https://test.oauth2.provider/scopes/scope1"
+                  ],
+                  "serviceName": "test-oauth2-provider-2",
+                  "tokenServerURL": "https://test.oauth2.provider/token"
+                }""";
+        httpClient.buildPutRequest(getProviderPath(TEST_OAUTH2_PROVIDER_2))
+                  .entity(data)
+                  .executeAndConsume(new JsonNodeHandler(SC_BAD_REQUEST), node -> assertEquals(
+                          "java.lang.IllegalArgumentException: The provider's authorization server URL cannot be blank!",
+                          node.get("message").textValue()));
+    }
+
+    @Test
+    public void iCanGetProvidersWhenAuthorizationServerURLIsNull() {
+        // simulate a pre-existing corrupted entry, bypassing the registry validation, exactly like manual DB editing
+        try (Session session = directoryService.open(OAuth2ServiceProviderRegistryImpl.DIRECTORY_NAME)) {
+            DocumentModel entry = session.query(Map.of("serviceName", TEST_OAUTH2_PROVIDER)).getFirst();
+            entry.setProperty(OAuth2ServiceProviderRegistryImpl.SCHEMA, "authorizationServerURL", null);
+            session.updateEntry(entry);
+        }
+        TransactionHelper.commitOrRollbackTransaction();
+        TransactionHelper.startTransaction();
+
+        httpClient.buildGetRequest(getProviderPath(TEST_OAUTH2_PROVIDER))
+                  .executeAndConsume(new JsonNodeHandler(), node -> {
+                      assertEquals(TEST_OAUTH2_PROVIDER, node.get("serviceName").textValue());
+                      assertTrue(node.get("authorizationURL").isNull());
+                  });
+
+        // the reported failure was the providers list, which serializes every entry
+        httpClient.buildGetRequest(PROVIDER_PATH).executeAndConsume(new JsonNodeHandler(), node -> {
+            assertEquals(2, node.get("entries").size());
+            JsonNode corrupted = StreamSupport.stream(node.get("entries").spliterator(), false)
+                                              .filter(e -> TEST_OAUTH2_PROVIDER.equals(
+                                                      e.get("serviceName").textValue()))
+                                              .findFirst()
+                                              .orElseThrow();
+            assertTrue(corrupted.get("authorizationURL").isNull());
+        });
     }
 
     @Test
