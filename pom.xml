@@ -95,7 +95,7 @@
     <box.api.version>1.1.0</box.api.version>
     <pdfbox.version>3.0.7</pdfbox.version>
     <pdfbox.jbig2.version>3.0.5</pdfbox.jbig2.version>
-    <aws.version>2.54.11</aws.version>
+    <aws.version>2.54.12</aws.version>
     <gcp.version>2.68.0</gcp.version>
     <jackson1.version>1.9.13</jackson1.version>
     <jackson.bom.version>2.22.2</jackson.bom.version>
@@ -143,7 +143,7 @@
     </it.modules.argLine>
 
     <!-- MongoDB -->
-    <mongo.java.driver.version>5.11.0</mongo.java.driver.version>
+    <mongo.java.driver.version>5.11.1</mongo.java.driver.version>
     <quartz.mongodb.version>2.4.0</quartz.mongodb.version>
 
     <kafka.version>3.9.2</kafka.version>
