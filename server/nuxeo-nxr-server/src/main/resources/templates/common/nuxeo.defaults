@@ -51,7 +51,7 @@ nuxeo.user.emergency.password=secret
 nuxeo.user.emergency.firstname=
 nuxeo.user.emergency.lastname=
 
-nuxeo.cache.ttl=20
+nuxeo.cache.ttl=20m
 nuxeo.cache.maxsize=10000
 nuxeo.cache.concurrencylevel=500
 

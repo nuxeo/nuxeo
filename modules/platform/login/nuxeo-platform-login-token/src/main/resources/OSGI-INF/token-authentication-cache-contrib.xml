@@ -4,7 +4,7 @@
   <extension target="org.nuxeo.ecm.core.cache.CacheService" point="caches">
 
     <cache name="authTokens-entry-cache">
-      <ttl>${nuxeo.tokenauth.cache.ttl:=5}</ttl><!-- minutes -->
+      <ttl>${nuxeo.tokenauth.cache.ttl:=5m}</ttl>
       <option name="maxSize">${nuxeo.tokenauth.cache.maxSize:=1000}</option>
       <option name="concurrencyLevel">${nuxeo.tokenauth.cache.concurrencyLevel:=10}</option>
     </cache>

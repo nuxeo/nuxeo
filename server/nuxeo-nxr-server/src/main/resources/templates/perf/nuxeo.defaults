@@ -10,7 +10,7 @@ nuxeo.vcs.max-pool-size=50
 
 # Use a descent cache size for directories
 nuxeo.cache.maxsize=10000
-nuxeo.cache.ttl=20
+nuxeo.cache.ttl=20m
 nuxeo.cache.concurrencylevel=50
 
 # Use Search service for all page provider
