@@ -59,6 +59,9 @@ public class TestSearchObject extends ManagementBaseTest {
 
     public static final String GET_ALL_DOCUMENTS_QUERY = "SELECT * from Document";
 
+    /** Safety margin over the 200ms default of {@code thread_pool.estimated_time_interval}. */
+    protected static final Duration TOMBSTONE_COLLECTION_WAIT = Duration.ofSeconds(1);
+
     @Inject
     protected CoreSession coreSession;
 
@@ -195,6 +198,8 @@ public class TestSearchObject extends ManagementBaseTest {
                   .executeAndConsume(new JsonNodeHandler(), node -> verifyIndexingResponse(node, 1 + initialDocCount));
         assertEquals(0, countIndexed(query));
 
+        waitForTombstoneCollection();
+
         // Reindexing the same query restores them
         httpClient.buildPostRequest("/management/search/reindex")
                   .addQueryParameter("query", query)
@@ -205,6 +210,20 @@ public class TestSearchObject extends ManagementBaseTest {
     protected long countIndexed(String nxql) {
         forceRefresh();
         return searchService.search(SearchQuery.builder(nxql, coreSession).build()).getHitsCount();
+    }
+
+    /**
+     * Waits until the search engine can collect the tombstones left by an index delete, otherwise they reject the
+     * upsert of a following reindex as stale. With {@code index.gc_deletes=0s} the wait is bounded by the cached clock
+     * granularity, {@code thread_pool.estimated_time_interval} (200ms by default). No API forces the collection.
+     */
+    protected void waitForTombstoneCollection() {
+        try {
+            Thread.sleep(TOMBSTONE_COLLECTION_WAIT.toMillis());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException(e);
+        }
     }
 
     @Test
