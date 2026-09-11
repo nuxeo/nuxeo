@@ -8,4 +8,4 @@ permissions:
 
 jobs:
   auto-merge:
-    uses: nuxeo/gh-build-tools/.github/workflows/bot-auto-merge.yml@b69f8529e843a9525310d704d1f7a8fe1f5d103b # v0.15.1
+    uses: nuxeo/gh-build-tools/.github/workflows/bot-auto-merge.yml@f80fef104d7826271d9ea294787eca6557e57d88 # v0.20.0
