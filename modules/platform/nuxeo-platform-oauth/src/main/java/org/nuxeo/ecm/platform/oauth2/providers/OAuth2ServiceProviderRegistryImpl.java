@@ -18,6 +18,7 @@
  */
 package org.nuxeo.ecm.platform.oauth2.providers;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -218,10 +219,13 @@ public class OAuth2ServiceProviderRegistryImpl extends DefaultComponent implemen
 
     @Override
     public void start(ComponentContext context) {
+        // LinkedHashMap keeps contribution order so registration is deterministic (merge fn unreachable: names are
+        // unique, getDescriptors() already merges by id) - NXP-33886
         providers = this.<OAuth2ServiceProviderDescriptor> getDescriptors(PROVIDER_EP)
                         .stream()
                         .filter(OAuth2ServiceProviderDescriptor::isEnabled)
-                        .collect(Collectors.toMap(OAuth2ServiceProviderDescriptor::getName, Function.identity()));
+                        .collect(Collectors.toMap(OAuth2ServiceProviderDescriptor::getName, Function.identity(),
+                                (a, b) -> b, LinkedHashMap::new));
         // register contributed providers
         for (var descriptor : providers.values()) {
             if (getProvider(descriptor.getName()) == null) {
