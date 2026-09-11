@@ -20,19 +20,22 @@ package org.nuxeo.ecm.platform.oauth2.openid;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
-
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.nuxeo.runtime.test.runner.Deploy;
-import org.nuxeo.runtime.test.runner.Features;
-import org.nuxeo.runtime.test.runner.FeaturesRunner;
-import org.nuxeo.runtime.test.runner.RuntimeFeature;
 
 import javax.inject.Inject;
 
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.nuxeo.directory.test.DirectoryFeature;
+import org.nuxeo.runtime.test.runner.Deploy;
+import org.nuxeo.runtime.test.runner.Features;
+import org.nuxeo.runtime.test.runner.FeaturesRunner;
+
 @RunWith(FeaturesRunner.class)
-@Features(RuntimeFeature.class)
+@Features(DirectoryFeature.class)
+@Deploy("org.nuxeo.ecm.platform.web.common")
+@Deploy("org.nuxeo.ecm.platform.oauth")
 @Deploy("org.nuxeo.ecm.platform.login.openid.test")
 public class TestOpenIDProviders {
 
@@ -56,6 +59,19 @@ public class TestOpenIDProviders {
         provider = registry.getProvider("MY_NAME");
         assertNotNull(provider);
         assertEquals("MY_AUTHENTICATION_METHOD", provider.authenticationMethod);
+    }
+
+    /**
+     * An invalid provider contribution (missing authorizationServerURL) must not prevent other providers from the same
+     * contribution from registering.
+     *
+     * @since 2023.53
+     */
+    @Test
+    @Deploy("org.nuxeo.ecm.platform.login.openid.test:OSGI-INF/openid-invalid-provider-contrib.xml")
+    public void invalidProviderDoesNotPreventOthersFromRegistering() {
+        assertNotNull(registry.getProvider("TestingValidOpenIDConnect"));
+        assertNull(registry.getProvider("TestingInvalidOpenIDConnect"));
     }
 
 }

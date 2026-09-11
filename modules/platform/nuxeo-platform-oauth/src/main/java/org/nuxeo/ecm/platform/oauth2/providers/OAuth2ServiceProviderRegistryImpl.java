@@ -99,6 +99,9 @@ public class OAuth2ServiceProviderRegistryImpl extends DefaultComponent implemen
         if (StringUtils.isBlank(serviceName)) {
             throw new IllegalArgumentException("The provider's service name cannot be blank!");
         }
+        if (StringUtils.isBlank(authorizationServerURL)) {
+            throw new IllegalArgumentException("The provider's authorization server URL cannot be blank!");
+        }
         DirectoryService ds = Framework.getService(DirectoryService.class);
         try (Session session = ds.open(DIRECTORY_NAME)) {
             DocumentModel creationEntry = session.createEntryModel();
@@ -124,6 +127,12 @@ public class OAuth2ServiceProviderRegistryImpl extends DefaultComponent implemen
 
     @Override
     public OAuth2ServiceProvider updateProvider(String serviceName, OAuth2ServiceProvider provider) {
+        if (StringUtils.isBlank(provider.getServiceName())) {
+            throw new IllegalArgumentException("The provider's service name cannot be blank!");
+        }
+        if (StringUtils.isBlank(provider.getAuthorizationServerURL())) {
+            throw new IllegalArgumentException("The provider's authorization server URL cannot be blank!");
+        }
         DirectoryService ds = Framework.getService(DirectoryService.class);
         try (Session session = ds.open(DIRECTORY_NAME)) {
             DocumentModel entry = getProviderDocModel(serviceName);
@@ -210,9 +219,13 @@ public class OAuth2ServiceProviderRegistryImpl extends DefaultComponent implemen
     protected void registerCustomProviders() {
         for (OAuth2ServiceProviderDescriptor provider : registry.getContribs()) {
             if (getProvider(provider.getName()) == null) {
-                addProvider(provider.getName(), provider.getDescription(), provider.getTokenServerURL(),
-                        provider.getAuthorizationServerURL(), provider.getClientId(), provider.getClientSecret(),
-                        Arrays.asList(provider.getScopes()));
+                try {
+                    addProvider(provider.getName(), provider.getDescription(), provider.getTokenServerURL(),
+                            provider.getAuthorizationServerURL(), provider.getClientId(), provider.getClientSecret(),
+                            Arrays.asList(provider.getScopes()));
+                } catch (IllegalArgumentException e) {
+                    log.error("Failed to register OAuth2 provider: {}", provider.getName(), e);
+                }
             } else {
                 log.info("Provider: {} is already in the Database, XML contribution  won't overwrite it",
                         provider::getName);

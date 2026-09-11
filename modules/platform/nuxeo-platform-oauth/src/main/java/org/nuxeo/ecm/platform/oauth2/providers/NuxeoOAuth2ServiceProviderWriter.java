@@ -18,6 +18,15 @@
  */
 package org.nuxeo.ecm.platform.oauth2.providers;
 
+import static org.nuxeo.ecm.core.io.registry.reflect.Instantiations.SINGLETON;
+import static org.nuxeo.ecm.core.io.registry.reflect.Priorities.REFERENCE;
+
+import java.io.IOException;
+import java.io.Serializable;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 import org.nuxeo.ecm.core.api.DocumentModel;
 import org.nuxeo.ecm.core.api.NuxeoException;
 import org.nuxeo.ecm.core.api.NuxeoPrincipal;
@@ -28,15 +37,6 @@ import org.nuxeo.ecm.platform.usermanager.UserManager;
 import org.nuxeo.runtime.api.Framework;
 
 import com.fasterxml.jackson.core.JsonGenerator;
-
-import java.io.IOException;
-import java.io.Serializable;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-
-import static org.nuxeo.ecm.core.io.registry.reflect.Instantiations.SINGLETON;
-import static org.nuxeo.ecm.core.io.registry.reflect.Priorities.REFERENCE;
 
 /**
  * @since 9.2
@@ -71,7 +71,8 @@ public class NuxeoOAuth2ServiceProviderWriter extends ExtensibleEntityJsonWriter
 
         jg.writeBooleanField("isAvailable", provider.isProviderAvailable());
         String authorizationURL = null;
-        if (provider.getClientId() != null) {
+        // the flow built by getAuthorizationUrl rejects a null authorization server URL - NXP-33886
+        if (provider.getClientId() != null && provider.getAuthorizationServerURL() != null) {
             try {
                 authorizationURL = provider.getAuthorizationUrl(ctx.getBaseUrl());
             } catch (IllegalArgumentException e) {

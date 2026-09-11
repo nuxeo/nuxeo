@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<component name="org.nuxeo.ecm.platform.oauth2.providers.invalid.test">
+
+  <require>org.nuxeo.ecm.platform.oauth2.providers.OAuth2ServiceProviderRegistry</require>
+
+  <!-- no authorizationServerURL: must not prevent the sibling provider below from registering -->
+  <extension target="org.nuxeo.ecm.platform.oauth2.providers.OAuth2ServiceProviderRegistry" point="providers">
+    <provider>
+      <name>TestingInvalidOAuth2Provider</name>
+      <clientId>clientId</clientId>
+      <clientSecret>secret</clientSecret>
+    </provider>
+  </extension>
+
+  <extension target="org.nuxeo.ecm.platform.oauth2.providers.OAuth2ServiceProviderRegistry" point="providers">
+    <provider>
+      <name>TestingValidOAuth2Provider</name>
+      <authorizationServerURL>https://test.oauth2.provider/authorization</authorizationServerURL>
+      <tokenServerURL>https://test.oauth2.provider/token</tokenServerURL>
+      <clientId>clientId</clientId>
+      <clientSecret>secret</clientSecret>
+    </provider>
+  </extension>
+
+</component>

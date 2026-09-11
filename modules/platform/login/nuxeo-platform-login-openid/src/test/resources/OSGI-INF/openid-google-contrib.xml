@@ -38,6 +38,7 @@
 
     <provider>
       <name>MY_NAME</name>
+      <authorizationServerURL>https://test.openid.provider/authorization</authorizationServerURL>
       <clientId>MY_CLIENT_ID</clientId>
       <clientSecret>MY_CLIENT_SECRET</clientSecret>
       <authenticationMethod>MY_AUTHENTICATION_METHOD</authenticationMethod>

@@ -19,7 +19,7 @@
 package org.nuxeo.ecm.platform.oauth2.providers;
 
 import java.util.Collection;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.apache.logging.log4j.LogManager;
@@ -34,7 +34,8 @@ public class OAuth2ServiceProviderContributionRegistry
 
     private static final Logger log = LogManager.getLogger(OAuth2ServiceProviderContributionRegistry.class);
 
-    protected final Map<String, OAuth2ServiceProviderDescriptor> providers = new HashMap<>();
+    // LinkedHashMap keeps contribution order, so provider registration order is deterministic - NXP-33886
+    protected final Map<String, OAuth2ServiceProviderDescriptor> providers = new LinkedHashMap<>();
 
     @Override
     public OAuth2ServiceProviderDescriptor clone(OAuth2ServiceProviderDescriptor source) {
