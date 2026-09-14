@@ -50,8 +50,21 @@ public class KeycloakAuthenticatorValve extends AbstractKeycloakAuthenticatorVal
         return authenticateInternal(request, response, request.getContext().getLoginConfig());
     }
 
+    @Override
+    protected AuthenticationResult doAuthenticateExtended(Request request, HttpServletResponse response)
+            throws IOException {
+        boolean authenticated = authenticate(request, response);
+        var restored = consumeAuthenticationResult(request);
+        if (!authenticated) {
+            return AuthenticationResult.FAILED;
+        }
+        return restored == AuthenticationResult.PASSED_CONSTRAINTS_NEED_REFRESH ? restored
+                : AuthenticationResult.PASSED;
+    }
+
+    @Override
     protected boolean doAuthenticate(Request request, HttpServletResponse response) throws IOException {
-        return this.authenticate(request, response);
+        return authenticate(request, response);
     }
 
     @Override

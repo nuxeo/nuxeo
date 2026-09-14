@@ -69,6 +69,9 @@ public abstract class AbstractKeycloakAuthenticatorValve extends FormAuthenticat
 
     public static final String TOKEN_STORE_NOTE = "TOKEN_STORE_NOTE";
 
+    private static final String AUTHENTICATION_RESULT_NOTE = AbstractKeycloakAuthenticatorValve.class.getName()
+            + ".authenticationResult";
+
     private final static Logger log = Logger.getLogger(AbstractKeycloakAuthenticatorValve.class);
 
     protected CatalinaUserSessionManagement userSessionManagement = new CatalinaUserSessionManagement();
@@ -264,10 +267,24 @@ public abstract class AbstractKeycloakAuthenticatorValve extends FormAuthenticat
 
     public boolean keycloakRestoreRequest(Request request) {
         try {
-            return restoreRequest(request, request.getSessionInternal());
+            var result = restoreRequest(request, request.getSessionInternal());
+            request.setNote(AUTHENTICATION_RESULT_NOTE, result);
+            return result.getAuthenticated();
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
+    }
+
+    /**
+     * Returns the result of the restore performed during the current request, or {@code null} if no restore happened,
+     * and clears the note.
+     *
+     * @since 2025.25
+     */
+    protected final AuthenticationResult consumeAuthenticationResult(Request request) {
+        var result = (AuthenticationResult) request.getNote(AUTHENTICATION_RESULT_NOTE);
+        request.removeNote(AUTHENTICATION_RESULT_NOTE);
+        return result;
     }
 
     protected AdapterTokenStore getTokenStore(Request request, HttpFacade facade,
