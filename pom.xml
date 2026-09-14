@@ -95,11 +95,11 @@
     <box.api.version>1.1.0</box.api.version>
     <pdfbox.version>3.0.7</pdfbox.version>
     <pdfbox.jbig2.version>3.0.5</pdfbox.jbig2.version>
-    <aws.version>2.54.12</aws.version>
+    <aws.version>2.54.13</aws.version>
     <gcp.version>2.68.0</gcp.version>
     <jackson1.version>1.9.13</jackson1.version>
     <jackson.bom.version>2.22.2</jackson.bom.version>
-    <bouncycastle.version>1.85</bouncycastle.version>
+    <bouncycastle.version>1.86</bouncycastle.version>
     <avro.version>1.12.1</avro.version>
     <restlet.version>2.4.4</restlet.version>
     <jmock.version>2.13.1</jmock.version>
@@ -156,7 +156,7 @@
     <opensaml.version>5.2.3</opensaml.version>
     <quartz.version>2.5.2</quartz.version>
     <mockito.version>5.23.0</mockito.version>
-    <byte-buddy.version>1.18.13</byte-buddy.version>
+    <byte-buddy.version>1.18.14</byte-buddy.version>
   </properties>
 
   <dependencyManagement>
@@ -4058,7 +4058,7 @@
       <dependency>
         <groupId>at.yawk.lz4</groupId>
         <artifactId>lz4-java</artifactId>
-        <version>1.11.2</version>
+        <version>1.11.3</version>
       </dependency>
 
       <!-- Confluent -->
@@ -4716,7 +4716,7 @@
         <plugin>
           <groupId>org.codehaus.mojo</groupId>
           <artifactId>versions-maven-plugin</artifactId>
-          <version>2.21.0</version>
+          <version>2.22.0</version>
           <configuration>
             <outputFile>${project.build.directory}/outdated-dependencies.txt</outputFile>
             <rulesUri>file:///${session.executionRootDirectory}/versions-rules.xml</rulesUri>
@@ -4947,7 +4947,7 @@
         <plugin>
           <groupId>org.codehaus.mojo</groupId>
           <artifactId>properties-maven-plugin</artifactId>
-          <version>1.3.0</version>
+          <version>1.3.1</version>
         </plugin>
         <plugin>
           <groupId>org.owasp</groupId>
@@ -5166,12 +5166,12 @@
         <plugin>
           <groupId>org.codehaus.mojo</groupId>
           <artifactId>buildnumber-maven-plugin</artifactId>
-          <version>3.3.0</version>
+          <version>3.3.1</version>
         </plugin>
         <plugin>
           <groupId>org.codehaus.mojo</groupId>
           <artifactId>exec-maven-plugin</artifactId>
-          <version>3.6.3</version>
+          <version>3.6.4</version>
         </plugin>
         <plugin>
           <groupId>io.fabric8</groupId>
