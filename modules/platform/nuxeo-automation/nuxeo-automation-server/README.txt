@@ -137,7 +137,7 @@ Examples
 POST /automation/Document.Fetch HTTP/1.1
 Accept: application/json, */*
 Content-Type: application/json; charset=UTF-8
-Authorization: Basic QWRtaW5pc3RyYXRvcjpBZG1pbmlzdHJhdG9y
+Authorization: Basic <base64(username:password)>
 Host: localhost:8080
 
 {"params":{"value":"/default-domain/workspaces/myws/file"},"context":{}}
@@ -152,7 +152,7 @@ POST /automation/Blob.Attach HTTP/1.1
 Accept: application/json, */*
 Content-Type: multipart/related;
     boundary="----=_Part_0_130438955.1274713628403"; type="application/json"; start="request"
-Authorization: Basic QWRtaW5pc3RyYXRvcjpBZG1pbmlzdHJhdG9y
+Authorization: Basic <base64(username:password)>
 Host: localhost:8080
 
 ------=_Part_0_130438955.1274713628403
@@ -340,7 +340,7 @@ POST /automation/Blob.Attach HTTP/1.1
 Accept: application/json, */*
 Content-Type: multipart/related;
     boundary="----=_Part_0_130438955.1274713628403"; type="application/json"; start="request"
-Authorization: Basic QWRtaW5pc3RyYXRvcjpBZG1pbmlzdHJhdG9y
+Authorization: Basic <base64(username:password)>
 X-NXVoidOperation: true
 Host: localhost:8080
 
@@ -551,7 +551,7 @@ POST /automation/Blob.Attach HTTP/1.1
 Accept: application/json, */*
 Content-Type: multipart/related;
     boundary="----=_Part_0_130438955.1274713628403"; type="application/json"; start="request"
-Authorization: Basic QWRtaW5pc3RyYXRvcjpBZG1pbmlzdHJhdG9y
+Authorization: Basic <base64(username:password)>
 X-NXVoidOperation: true
 Host: localhost:8080
 
@@ -585,7 +585,7 @@ REQUEST:
 POST /automation/Document.Fetch HTTP/1.1
 Accept: application/json, */*
 Content-Type: application/json; charset=UTF-8
-Authorization: Basic QWRtaW5pc3RyYXRvcjpBZG1pbmlzdHJhdG9y
+Authorization: Basic <base64(username:password)>
 X-NXDocumentProperties: *
 Host: localhost:8080
 
@@ -649,7 +649,7 @@ Let's download it:
 REQUEST:
 
 GET /automation/files/96bfb9cb-a13d-48a2-9bbd-9341fcf24801?path=%2Fcontent HTTP/1.1
-Authorization: Basic QWRtaW5pc3RyYXRvcjpBZG1pbmlzdHJhdG9y
+Authorization: Basic <base64(username:password)>
 Host: localhost:8080
 
 
