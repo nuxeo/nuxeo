@@ -143,17 +143,21 @@ public class PDFMerge {
                 break;
             default:
                 PDFMergerUtility ut = new PDFMergerUtility();
-                for (Blob b : blobs) {
-                    ut.addSource(b.getFile());
-                }
                 File tempFile = File.createTempFile("mergepdf", ".pdf");
-                ut.setDestinationFileName(tempFile.getAbsolutePath());
-                ut.mergeDocuments(IOUtils.createMemoryOnlyStreamCache());
-                if (inTitle != null || inAuthor != null || inSubject != null) {
-                    try (PDDocument finalDoc = Loader.loadPDF(tempFile)) {
-                        PDFUtils.setInfos(finalDoc, inTitle, inSubject, inAuthor);
-                        finalDoc.save(tempFile);
+                // Merge the sources into an in-memory document, then save it once to a fresh file: this avoids
+                // reopening and saving the merged file over itself, which corrupts its content streams with
+                // PDFBox 3. Using PDFMergerUtility#appendDocument (instead of #mergeDocuments) keeps the metadata
+                // inherited from the sources during the merge, so setting the requested title, subject and author
+                // afterwards, directly on the merged document, doesn't discard the rest of the merged Info
+                // dictionary (producer, creator, creation date, etc.).
+                try (PDDocument destination = new PDDocument(IOUtils.createMemoryOnlyStreamCache())) {
+                    for (Blob b : blobs) {
+                        try (PDDocument source = Loader.loadPDF(b.getFile())) {
+                            ut.appendDocument(destination, source);
+                        }
                     }
+                    PDFUtils.setInfos(destination, inTitle, inSubject, inAuthor);
+                    destination.save(tempFile);
                 }
                 finalBlob = new FileBlob(tempFile);
                 Framework.trackFile(tempFile, finalBlob);

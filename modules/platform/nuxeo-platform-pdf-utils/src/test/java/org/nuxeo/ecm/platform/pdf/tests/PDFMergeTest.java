@@ -20,6 +20,7 @@
 package org.nuxeo.ecm.platform.pdf.tests;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -48,6 +49,7 @@ import org.nuxeo.ecm.core.api.DocumentModelList;
 import org.nuxeo.ecm.core.api.impl.DocumentModelListImpl;
 import org.nuxeo.ecm.core.api.impl.blob.FileBlob;
 import org.nuxeo.ecm.platform.pdf.PDFMerge;
+import org.nuxeo.ecm.platform.pdf.PDFPageExtractor;
 import org.nuxeo.ecm.platform.pdf.operations.PDFMergeBlobsOperation;
 import org.nuxeo.ecm.platform.pdf.operations.PDFMergeDocumentsOperation;
 import org.nuxeo.runtime.test.runner.Deploy;
@@ -57,7 +59,7 @@ import org.nuxeo.runtime.test.runner.FeaturesRunner;
 @RunWith(FeaturesRunner.class)
 @Features({ AutomationFeature.class })
 @Deploy("org.nuxeo.ecm.platform.pdf")
-public class PDFMergeTests {
+public class PDFMergeTest {
 
     @Inject
     protected CoreSession coreSession;
@@ -136,6 +138,60 @@ public class PDFMergeTests {
         Blob result = pdfm.merge("merged.pdf");
         assertNotNull(result);
         checkMergedThreePDFs(result.getFile());
+    }
+
+    @Test
+    public void testMergePDFBlobsDoesNotCorruptContentWhenNoMetadataIsRequested() throws IOException {
+        // Same call as PDFMergeBlobsOperation.doMerge(), with its default "" values for pdfTitle/pdfSubject/pdfAuthor
+        assertMergeOfExtractedPagesDoesNotCorruptContent("", "", "");
+    }
+
+    @Test
+    public void testMergePDFBlobsDoesNotCorruptContentWhenMetadataIsRequested() throws IOException {
+        Blob result = assertMergeOfExtractedPagesDoesNotCorruptContent("Merged Title", "Merged Subject",
+                "Merged Author");
+        try (PDDocument merged = Loader.loadPDF(result.getFile())) {
+            assertEquals("Merged Title", merged.getDocumentInformation().getTitle());
+            assertEquals("Merged Subject", merged.getDocumentInformation().getSubject());
+            assertEquals("Merged Author", merged.getDocumentInformation().getAuthor());
+            // Setting the requested title/subject/author must not discard the rest of the Info dictionary inherited
+            // from the merged sources.
+            File originalFile = FileUtils.getResourceFileFromContext(TestUtils.PDF_PATH);
+            try (PDDocument original = Loader.loadPDF(originalFile)) {
+                assertEquals(original.getDocumentInformation().getProducer(),
+                        merged.getDocumentInformation().getProducer());
+                assertEquals(original.getDocumentInformation().getCreator(),
+                        merged.getDocumentInformation().getCreator());
+            }
+        }
+    }
+
+    private Blob assertMergeOfExtractedPagesDoesNotCorruptContent(String title, String subject, String author)
+            throws IOException {
+        File originalFile = FileUtils.getResourceFileFromContext(TestUtils.PDF_PATH);
+        Blob originalBlob = new FileBlob(originalFile);
+        int totalPages;
+        try (PDDocument original = Loader.loadPDF(originalFile)) {
+            totalPages = original.getNumberOfPages();
+        }
+
+        PDFPageExtractor extractor = new PDFPageExtractor(originalBlob);
+        Blob firstPage = extractor.extract(1, 1);
+        Blob remainingPages = extractor.extract(2, totalPages);
+
+        PDFMerge pdfm = new PDFMerge();
+        pdfm.addBlob(firstPage);
+        pdfm.addBlob(remainingPages);
+        Blob result = pdfm.merge("merged.pdf", title, subject, author);
+
+        try (PDDocument merged = Loader.loadPDF(result.getFile())) {
+            assertEquals(totalPages, merged.getNumberOfPages());
+            for (int page = 1; page <= totalPages; page++) {
+                String text = TestUtils.extractText(merged, page, page);
+                assertFalse("Page " + page + " has no readable content, the merged PDF is corrupted", text.isBlank());
+            }
+        }
+        return result;
     }
 
     @Test
